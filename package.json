@@ -1,0 +1,15 @@
+{
+  "name": "chuddys-chamber",
+  "private": true,
+  "description": "Chuddy's Chamber: a Commander deck and game-stats site. Static, no build step.",
+  "scripts": {
+    "serve": "python3 -m http.server 4173",
+    "shots": "node scripts/shots.mjs",
+    "test": "playwright test",
+    "test:update": "playwright test --update-snapshots",
+    "check": "node --check js/app.js && node --check js/data.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

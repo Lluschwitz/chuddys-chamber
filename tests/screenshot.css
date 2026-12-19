@@ -1,0 +1,2 @@
+/* Applied only to baseline screenshots: the FX layer is transient and checked with films instead (npm run shots -- --film ...). */
+#fx { visibility: hidden !important; }

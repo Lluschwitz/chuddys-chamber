@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chuddy's Chamber</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Eczar:wght@500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/mana-font@1.18.0/css/mana.min.css" rel="stylesheet">
+<link href="css/style.css" rel="stylesheet">
+</head>
+<body>
+
+<nav class="top"><div class="wrap">
+  <button class="logo" id="logo" aria-label="Chuddy's Chamber, home">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#ffcf6b" stroke-width="1.6"><circle cx="20" cy="20" r="17"/><path d="M20 4 34 27H6Z"/><path d="M20 36 6 13h28Z"/></g><circle cx="20" cy="20" r="4" fill="#ffcf6b"/></svg>
+    <span id="logoText">Chuddy's Chamber</span>
+  </button>
+  <div class="links">
+    <a href="#vault">Decks</a><a href="#battles">Battles</a><a href="#fate">Pick</a>
+  </div>
+</div></nav>
+
+<header class="hero" id="top">
+  <div class="neb" aria-hidden="true"></div><div class="neb b" aria-hidden="true"></div>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div>
+      <div class="kick" id="kick">Welcome back, Chuddy</div>
+      <h1 id="heroTitle">Your Commander Vault</h1>
+      <div class="cta"><a class="btn gold" href="#vault" style="text-decoration:none">Browse decks</a><a class="btn" href="#fate" style="text-decoration:none">Pick tonight's deck</a></div>
+      <div class="stats" id="heroStats"></div>
+      <div class="sync" id="sync"><i></i><span>Stats from the game log</span></div>
+    </div>
+    <div class="holo-col"><div class="holo-wrap" id="holo"></div><p class="hint">Tap the art to view it. Tap anywhere else to flip the card.</p></div>
+  </div>
+</header>
+
+<section class="sec vault" id="vault"><div class="wrap">
+  <div class="sec-h"><div><h2>The Vault</h2><p id="vaultSub">Sorted by most recently played. Tap a deck for its stats and game log.</p></div></div>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search decks" aria-label="Search decks">
+    <select id="sort" aria-label="Sort decks"><option value="recent">Recently played</option><option value="played">Most played</option><option value="wins">Most wins</option><option value="rate">Best win rate</option><option value="name">A to Z</option></select>
+  </div>
+  <div class="chips" id="colorChips" style="margin-bottom:24px"></div>
+  <div class="grid" id="grid"></div>
+  <div style="text-align:center;margin-top:28px"><button class="btn" id="more">Show all decks</button></div>
+</div></section>
+
+<section class="sec battles" id="battles"><div class="wrap">
+  <div class="sec-h"><div><h2 id="battleTitle">The Battle Log</h2><p>Every logged game in order. Filled orbs are wins. Tap one for details.</p></div></div>
+  <div class="tl" id="tl" role="group" aria-label="Games in order"></div>
+  <div class="tlkey"><span>● Filled: win</span><span>○ Ring: loss</span><span>Color: the deck's main color</span></div>
+  <div class="story" id="story" aria-live="polite"></div>
+  <div class="panel calp"><h3>Calendar</h3><div class="cal" id="cal"></div>
+    <div class="lgd"><span>Games per day</span><span><b class="dc l1"></b>1</span><span><b class="dc l2"></b>2</span><span><b class="dc l3"></b>3</span><span><b class="dc l4"></b>4+</span><span><span class="dots"><i class="w"></i></span>win</span><span><span class="dots"><i></i></span>loss</span></div>
+    <div class="calday" id="calday"></div></div>
+  <div class="cols">
+    <div class="panel"><h3>Deck leaderboard</h3><div class="lb" id="lb"></div></div>
+    <div class="panel"><h3>Where you finished</h3><div class="hist" id="place"></div>
+      <h3 style="margin-top:28px">How long games ran</h3><div class="hist" id="turns"></div>
+      <div class="mini" id="mini"></div></div>
+  </div>
+</div></section>
+
+
+<section class="sec fate" id="fate"><div class="wrap">
+  <h2>Tonight's Deck</h2>
+  <p style="color:var(--mute);max-width:52ch;margin:12px auto 0">Pick a pool, then open the pack to draw one deck at random.</p>
+  <div class="chips" id="fateChips"></div>
+  <div class="stage" id="stage">
+    <div class="rcard"><div class="flipper" id="rflip"></div></div>
+    <div class="packw"><button class="pack" id="pack" aria-label="Open the pack to draw a random deck">
+      <span class="tear"></span>
+      <span class="pbody"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="20" cy="20" r="17"/><path d="M20 4 34 27H6Z"/><path d="M20 36 6 13h28Z"/></g><circle cx="20" cy="20" r="4.5" fill="currentColor"/></svg>
+        <b>COMMANDER<br>VAULT</b><small id="poolLbl">1 deck · Any deck</small></span>
+    </button></div>
+  </div>
+  <div class="pres" id="pres">Tap the pack to open it</div>
+  <div class="pacts" id="pacts" hidden><button class="btn gold" id="openPick">Open deck</button><button class="btn" id="again">Draw again</button></div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>Made with <span class="heart">♥</span> for Chuddy by someone who's lost to at least one of these decks.</p>
+  <p>Deck art and colors from <a href="https://archidekt.com/folders/1533223">your Archidekt folder</a>. Magic: The Gathering is © Wizards of the Coast; this is a fan-made gift.</p>
+  <small>psst… the vault has a secret. Try typing a certain nickname.</small>
+</div></footer>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Deck details"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<div class="flash" id="flash"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div class="av" id="av" role="dialog" aria-modal="true" aria-label="Art viewer">
+  <button class="close" id="avx" aria-label="Close art viewer">×</button>
+  <div class="avs" id="avs"><img id="avi" alt=""></div>
+  <div class="avb"><div><h3 id="avt"></h3><p id="avc"></p></div><div class="seg" id="avseg"><button data-v="art" aria-pressed="true">Art</button><button data-v="card" aria-pressed="false">Full card</button></div></div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+
+</body>
+</html>
