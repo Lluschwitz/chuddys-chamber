@@ -130,9 +130,9 @@ function openDeck(id){
    <h3>Battle reports</h3><div class="log">${d.games.map(g=>`<article style="--c:${g.win?'var(--G)':'#ff8f7a'}"><div class="meta"><span class="res ${g.win?'w':'l'}">${g.win?'Victory':'Defeat'}</span><span>${esc(g.date)}</span><span>Placed ${g.place}</span><span>${g.turns} turns</span><span>${esc(satLabel(g.sat))}</span></div><p>${esc(g.why)}</p></article>`).join('')}</div>`
    :`<p style="color:var(--mute);margin-top:18px">No games logged yet.</p>`}
    <p style="margin-top:24px"><a href="https://archidekt.com/decks/${d.id}">Open the full list on Archidekt ↗</a></p></div>`;
-  ov.classList.add('on');syncHero();document.body.style.overflow='hidden';$('#mclose').focus();setTimeout(()=>fx(d.col,m.querySelector('.mart')),380);
+  ov.classList.add('on');document.body.style.overflow='hidden';$('#mclose').focus();setTimeout(()=>fx(d.col,m.querySelector('.mart')),380);
 }
-function closeDeck(){$('#ov').classList.remove('on');syncHero();document.body.style.overflow=''}
+function closeDeck(){$('#ov').classList.remove('on');document.body.style.overflow=''}
 
 /* ---------- BATTLES ---------- */
 let pickedGame=G.length-1;
@@ -205,8 +205,8 @@ function setArt(){const d=DECKS.find(x=>x.id==avId);if(!d)return;const m=ART_MET
   s.className='avs'+(avView==='card'?' card':'');i.src=avView==='card'?`art/card/${d.id}.jpg`:`art/hd/${d.id}.jpg`;i.alt=avView==='card'?`Full card image of ${m[0]}`:`Art from ${m[0]}`;
   $('#av').style.setProperty('--glow',MC[d.col[0]]+'55');$('#avt').textContent=d.name;$('#avc').textContent=m[0]?`${m[0]} · Illustrated by ${m[1]}`:'';
   document.querySelectorAll('#avseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===avView))}
-function openArt(id,artOnly){avId=id;avView='art';$('#avseg').hidden=!!artOnly;setArt();$('#av').classList.add('on');syncHero();document.body.style.overflow='hidden';$('#avx').focus()}
-function closeArt(){$('#av').classList.remove('on');syncHero();if(!$('#ov').classList.contains('on'))document.body.style.overflow=''}
+function openArt(id,artOnly){avId=id;avView='art';$('#avseg').hidden=!!artOnly;setArt();$('#av').classList.add('on');document.body.style.overflow='hidden';$('#avx').focus()}
+function closeArt(){$('#av').classList.remove('on');if(!$('#ov').classList.contains('on'))document.body.style.overflow=''}
 
 /* ---------- COLOR FX ---------- */
 const fxc=$('#fx'),fc=fxc.getContext('2d');let FX=[],fxOn=false,FW=0,FH=0,fxT=0,FD=1; /* FD: time since last frame, in 60ths of a second. Multiply all motion by it. */
@@ -286,26 +286,16 @@ addEventListener('touchend',e=>{if(ptr&&ptr.touch&&ptr.drag)ptr=null},{passive:t
 addEventListener('touchcancel',()=>{ptr=null},{passive:true,capture:true});
 
 /* ---------- SKY ---------- */
-const sky=$('#sky'),ctx=sky.getContext('2d');let P=[],mx=0,my=0,W=0,H=0,chud=false,skyOn=false,skyT=0,heroSeen=true,STAR={};
-function size(){const r=Math.min(1.5,devicePixelRatio||1);STAR={};W=sky.clientWidth;H=sky.clientHeight;sky.width=W*r;sky.height=H*r;ctx.setTransform(r,0,0,r,0,0);
-  P=Array.from({length:Math.round(W*H/9000)},()=>mote())}
-function mote(burstCol,x,y){const cols=burstCol?[...burstCol]:'WUBRG';const c=MC[cols[Math.floor(Math.random()*cols.length)]];
-  return burstCol?{x,y,vx:(Math.random()-.5)*6,vy:(Math.random()-.5)*6-2,r:Math.random()*3+1,c,life:60}:{x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.15,vy:-Math.random()*.3-.05,r:Math.random()*1.8+.3,c:Math.random()<.7?'#ffffff':c,tw:Math.random()*6}}
-/* Each star color is blurred once into a sprite, then stamped every frame. */
-function star(c){if(STAR[c])return STAR[c];const s=STAR[c]=document.createElement('canvas'),g=s.getContext('2d');s.width=s.height=128;g.fillStyle=g.shadowColor=c;g.shadowBlur=54/Math.min(1.5,devicePixelRatio||1);g.arc(64,64,9,0,7);g.fill();return s}
-/* The hero only animates while it is on screen and nothing covers it. */
-const heroLive=()=>heroSeen&&!document.querySelector('#ov.on,#av.on');
-function syncHero(){const on=heroLive();$('.hero').toggleAttribute('data-idle',!on);if(on&&!skyOn&&!reduce){skyOn=true;skyT=0;requestAnimationFrame(draw)}}
-function draw(t){if(!reduce&&!heroLive()){skyOn=false;return}
-  const d=fdelta(t,skyT);skyT=t;follow(d);ctx.clearRect(0,0,W,H);
-  for(const p of P){if(p.life!==undefined){p.x+=p.vx*d;p.y+=p.vy*d;p.vy+=.08*d;p.life-=d}else{p.x+=(p.vx+mx*1.1*p.r)*d;p.y+=(p.vy+my*.8*p.r)*d;if(p.y<-5){p.y=H+5;p.x=Math.random()*W}if(p.x<-5)p.x=W+5;if(p.x>W+5)p.x=-5}
-    const a=p.life!==undefined?Math.max(0,p.life/60):.5+.5*Math.sin(t/700+p.tw);ctx.globalAlpha=a;const q=p.r*64/9;ctx.drawImage(star(chud&&p.life===undefined?'#7dff6b':p.c),p.x-q,p.y-q,q*2,q*2)}
-  P=P.filter(p=>p.life===undefined||p.life>0);ctx.globalAlpha=1;if(!reduce)requestAnimationFrame(draw)}
+/* Stars are painted once, not animated: a full-screen redraw every frame lagged on laptops. */
+const sky=$('#sky'),ctx=sky.getContext('2d');let P=[],W=0,H=0,chud=false;
+function size(){const r=Math.min(1.5,devicePixelRatio||1);W=sky.clientWidth;H=sky.clientHeight;sky.width=W*r;sky.height=H*r;ctx.setTransform(r,0,0,r,0,0);
+  P=Array.from({length:Math.round(W*H/9000)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+.3,c:Math.random()<.7?'#ffffff':MC['WUBRG'[Math.floor(Math.random()*5)]],a:.25+Math.random()*.75}));drawSky()}
+function drawSky(){ctx.clearRect(0,0,W,H);for(const p of P){ctx.globalAlpha=p.a;ctx.fillStyle=ctx.shadowColor=chud?'#7dff6b':p.c;ctx.shadowBlur=p.r*6;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}}
 
 /* ---------- CHUD MODE (Easter egg: type 'chud', Konami code, or tap the logo 5x) ---------- */
 const CAB='<svg viewBox="0 0 40 40"><circle cx="20" cy="22" r="15" fill="#5fcf5a"/><path d="M20 7c-6 4-8 10-6 16M20 7c6 4 8 10 6 16M8 18c5 0 9 3 12 10 3-7 7-10 12-10" fill="none" stroke="#2c8a35" stroke-width="2"/><circle cx="20" cy="22" r="15" fill="none" stroke="#bff5a8" stroke-width="1.5"/></svg>';
 function chudMode(){
-  chud=!chud;document.body.classList.toggle('chud',chud);
+  chud=!chud;drawSky();document.body.classList.toggle('chud',chud);
   $('#kick').textContent=chud?'All hail':'Welcome back, Chuddy';
   $('#heroTitle').textContent=chud?'Chuddy the Great':'Your Commander Vault';
   $('#logoText').textContent=chud?'Chud HQ':"Chuddy's Chamber";
@@ -332,17 +322,19 @@ function renderAll(){renderHero();renderGrid();pickedGame=G.length-1;renderBattl
 compute();renderChips();renderFateChips();renderAll();
 const last=G[G.length-1];$('#sync span').textContent=`Game log through ${last?last.date:'—'}`;
 size();addEventListener('resize',()=>{clearTimeout(size.t);size.t=setTimeout(size,200)});
-let tx=0,ty=0,gyro=false;const hero=$('.hero');
-addEventListener('pointermove',e=>{if(gyro)return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2});
+let tx=0,ty=0,gyro=false;
+addEventListener('pointermove',e=>{if(gyro)return;tx=(e.clientX/innerWidth-.5)*2;ty=(e.clientY/innerHeight-.5)*2;wakeTilt()});
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function onTilt(e){if(e.gamma==null||e.beta==null)return;gyro=true;tx=clamp(e.gamma/25,-1,1);ty=clamp((e.beta-50)/25,-1,1)}
+function onTilt(e){if(e.gamma==null||e.beta==null)return;gyro=true;tx=clamp(e.gamma/25,-1,1);ty=clamp((e.beta-50)/25,-1,1);wakeTilt()}
 function enableTilt(){try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission){DeviceOrientationEvent.requestPermission().then(r=>{if(r==='granted')addEventListener('deviceorientation',onTilt)}).catch(()=>{})}else addEventListener('deviceorientation',onTilt)}catch{}}
 enableTilt();addEventListener('pointerdown',function f(){enableTilt();removeEventListener('pointerdown',f)},{once:true});
-addEventListener('scroll',()=>{if(!gyro)ty=clamp(scrollY/900,0,1)*2-1},{passive:true});
-let gx='',gy='';
-function follow(d){const k=1-.94**d;mx+=(tx-mx)*k;my+=(ty-my)*k;const a=mx.toFixed(3),b=my.toFixed(3);if(a!==gx)hero.style.setProperty('--gx',gx=a);if(b!==gy)hero.style.setProperty('--gy',gy=b)}
-if(reduce)requestAnimationFrame(draw);else syncHero();
-if('IntersectionObserver' in window){new IntersectionObserver(es=>{heroSeen=es[es.length-1].isIntersecting;syncHero()},{rootMargin:'-80px 0px 0px 0px'}).observe(hero); /* 80px: ignore the sliver left under the sticky nav when jumping to #vault */
+addEventListener('scroll',()=>{if(!gyro){ty=clamp(scrollY/900,0,1)*2-1;wakeTilt()}},{passive:true});
+/* Card tilt: runs only until the card catches up with the pointer, and moves only the card. */
+let mx=0,my=0,tiltOn=false,tiltT=0;
+function wakeTilt(){if(!tiltOn&&!reduce&&scrollY<innerHeight){tiltOn=true;tiltT=0;requestAnimationFrame(tiltStep)}}
+function tiltStep(t){const k=1-.94**fdelta(t,tiltT);tiltT=t;mx+=(tx-mx)*k;my+=(ty-my)*k;const el=$('.tilt');if(el)el.style.transform=`rotateY(${(mx*18).toFixed(2)}deg) rotateX(${(my*-14).toFixed(2)}deg)`;
+  if(Math.abs(tx-mx)+Math.abs(ty-my)>.004)requestAnimationFrame(tiltStep);else tiltOn=false}
+if('IntersectionObserver' in window){
   new IntersectionObserver(es=>$('#stage').toggleAttribute('data-idle',!es[es.length-1].isIntersecting)).observe($('#stage'))}
 $('#q').addEventListener('input',renderGrid);$('#sort').addEventListener('change',renderGrid);
 $('#colorChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
