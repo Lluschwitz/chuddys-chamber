@@ -41,6 +41,9 @@
 .dk-name{font:700 18px/1.2 Eczar,Georgia,serif;color:var(--ink);background:none;border:0;padding:4px 6px;cursor:pointer}
 .dk:hover .dk-name{color:var(--gold)}
 .dk-tag{font-size:13px;font-weight:700;color:var(--gold)}.dk-tag>span{white-space:nowrap}.dk-tag i{font-style:normal}
+/* Mini box: beside a deck's name in stats and lists. It lifts a little instead of opening. */
+.dk-mini{flex:none}.dk-mini .dk-obj{transition:transform .2s}
+@media(hover:hover){.dk-box.dk-mini:not(.open):hover .dk-lid{transform:translate(5cqw,-9cqw) rotate(5deg);opacity:1}.dk-mini:hover .dk-obj{transform:translateY(-3cqw)}}
 /* Tome: a spellbook. Page edges on the side and top, spine on the left, no lid. */
 .dk-tome{--d:13cqw;--w:70cqw;--h:90cqw}.dk-tome .dk-lid .dk-front{height:100%}.dk-tome .dk-lid .dk-side{height:100%}
 .dk-tome .dk-front{border-radius:0!important;box-shadow:none!important}.dk-tome .dk-lid .dk-front::before{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:9cqw;background:linear-gradient(90deg,#000a,#fff2 45%,#0009),repeating-linear-gradient(0deg,transparent 0 17cqw,#ffcf6b 17cqw 18cqw),var(--side)}
@@ -59,7 +62,7 @@
 .tl-g{position:relative;padding-bottom:24px}.tl-g:last-child{padding-bottom:0}
 .tl-n{position:absolute;left:-32px;top:5px;width:18px;height:18px;border-radius:50%;border:3px solid #ff8f7a;background:var(--bg2)}
 .tl-g.w .tl-n{background:var(--win);border-color:var(--win)}
-.tl-h{display:flex;align-items:center;gap:10px}.tl-h b{font-weight:700}.tl-h>b{color:#ff8f7a;font-size:16px}.tl-g.w .tl-h>b{color:var(--win)}
+.tl-h{display:flex;align-items:center;gap:10px}
 .tl-m{color:var(--mute);font-size:14px}.tl-r{margin-left:auto;font:700 18px/1 Eczar,Georgia,serif}
 .tl-m{color:var(--mute);font-size:14px}.tl-r{margin-left:auto;font:700 18px/1 Eczar,Georgia,serif}
 .tl-m{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:5px}

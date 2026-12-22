@@ -40,11 +40,13 @@ const card=(id,col,{lazy=false,focus=false,extra=''}={})=>{const o=typeof id==='
 /* ---------- DECK ---------- */
 let look='box'; /* box | tome | mat. Compare them in the lab. */
 const record=d=>d.games.length?`<span class="rec"><span class="w">${d.w}W</span> · ${d.l}L</span>`:'<span class="rec new">No games yet</span>';
-function deck(d,{open=false,info=true,style=look,tag='',delay=0}={}){
-  const art=`<img src="${BASE}art/hd/${d.id}.jpg" alt="" loading="lazy" draggable="false">`;
-  return `<article class="dk dk-${style}${open?' open':''}" data-id="${d.id}" data-col="${d.col}" style="${sig(d.col)};${edge(d.col)};${delay<0?'animation:none':`animation-delay:${delay}ms`}">
-  <div class="dk-obj"><i class="dk-in"></i><div class="dk-slot">${card(d.id,d.col,{lazy:!open})}</div>
-   <i class="dk-edge"></i><div class="dk-body"><div class="dk-front">${art}</div><i class="dk-side"></i><span class="dk-pips">${orbs(d.col)}</span></div>
+/* mini: a small box to put beside a deck's name. No card inside, and it opens the deck like any other box. */
+function deck(d,{open=false,info=true,mini=false,style=look,tag='',delay=0}={}){
+  if(mini){info=false;delay=-1}
+  const art=`<img src="${BASE}art/${mini?'':'hd/'}${d.id}.jpg" alt="" loading="lazy" draggable="false">`;
+  return `<article class="dk dk-${style}${open?' open':''}${mini?' dk-mini':''}"${mini?' aria-hidden="true"':''} data-id="${d.id}" data-col="${d.col}" style="${sig(d.col)};${edge(d.col)};${delay<0?'animation:none':`animation-delay:${delay}ms`}">
+  <div class="dk-obj"><i class="dk-in"></i>${mini?'':`<div class="dk-slot">${card(d.id,d.col,{lazy:!open})}</div>`}
+   <i class="dk-edge"></i><div class="dk-body"><div class="dk-front">${art}</div><i class="dk-side"></i>${mini?'':`<span class="dk-pips">${orbs(d.col)}</span>`}</div>
    <div class="dk-lid"><div class="dk-front">${art}</div><i class="dk-side"></i><i class="dk-top"></i></div></div>
   ${info?`<div class="dk-info">${tag?`<span class="dk-tag">${[].concat(tag).map(t=>`<span>${esc(t)}</span>`).join('<i> · </i>')}</span>`:''}<button type="button" class="dk-name" data-id="${d.id}">${esc(d.name)}</button>${record(d)}</div>`:''}</article>`}
 /* The card inside a closed deck loads the first time the deck is hovered or focused. */
@@ -60,7 +62,7 @@ function facts(d){const g=d.games,n=g.length;if(n<2)return '';const out=[],last=
 function timeline(d,{newest=true}={}){
   if(!d.games.length)return '<p class="tl-none">No games logged yet.</p>';
   let w=0,l=0;const out=d.games.map(g=>{g.win?w++:l++;
-    return `<li class="tl-g ${g.win?'w':'l'}"><i class="tl-n"></i><div class="tl-h">${date(g.date)}<b>${g.win?'Win':'Loss'}</b>${place(g.place)}<span class="tl-r" title="Record after this game">${w}–${l}</span></div>
+    return `<li class="tl-g ${g.win?'w':'l'}"><i class="tl-n" role="img" aria-label="${g.win?'Win':'Loss'}"></i><div class="tl-h">${date(g.date)}${place(g.place)}<span class="tl-r" title="Record after this game">${w}–${l}</span></div>
      <div class="tl-m"><span>${g.turns} turns</span>${g.sat?`<span>${esc(g.sat.split('(')[0].trim()||g.sat)}</span>`:''}</div>${g.why?`<p>${esc(g.why)}</p>`:''}</li>`});
   if(newest)out.reverse();const f=facts(d);
   return `${f?`<p class="tl-sum">${f}</p>`:''}<ol class="tline">${out.join('')}</ol>`}

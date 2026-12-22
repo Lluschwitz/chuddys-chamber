@@ -31,12 +31,16 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - Every date uses `UI.date()` (a small calendar tab). Every finish uses `UI.place()`. Never mention the number of players:
   some games have 3, and the sheet does not track it.
 - Click sparks (`tapFx` in `js/fx.js`): they spiral outward, take the color of what they pass over, and follow frames, lines
-  of text and the window edge. Quick clicking makes them last longer (0.4s to 4s). None on drags,
+  of text and the window edge. Quick clicking makes them last longer (0.2s to 4s). None on drags,
   none with prefers-reduced-motion. No drag effect.
 - **A deck never looks like a single card.** Draw every deck with `UI.deck(d)` (a deck box) and nothing else.
+  Use `UI.deck(d,{mini:true})` for a small box beside a deck's name. Any stat that names a deck shows one.
 - **Every real card is clickable to view it bigger.** Draw every real card with `UI.card(id, colors)`, which handles
   the click (`data-card`) and the foil.
 - Site text says "click", never "tap". It says "mana cost", never "mana value".
+- The calendar shows exactly five weeks with the current week in the middle.
+- Mana symbols on the top circle light up only while a deck box is hovered.
+- Main action buttons (`.btn.gold`): dark ground, gold line, a star at each end. No solid gold fills.
 - Only commanders are foil by default. Other cards are flat and still unless he picks a foil for them.
 - Deck Picker: the pack holds commanders. They fan out, one is picked, and it drops into its deck box.
 - Deck art and card scans only: no made-up card frames.

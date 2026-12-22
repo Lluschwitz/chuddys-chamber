@@ -56,9 +56,9 @@
   <div class="tl" id="tl" role="group" aria-label="Games in order"></div>
   <div class="tlkey"><span>● Filled: win</span><span>○ Ring: loss</span><span>Color: the deck's main color</span></div>
   <div class="story" id="story" aria-live="polite"></div>
-  <div class="panel calp"><h3>Calendar</h3><div class="cal" id="cal"></div>
-    <div class="lgd"><span>Games per day</span><span><b class="dc l1"></b>1</span><span><b class="dc l2"></b>2</span><span><b class="dc l3"></b>3</span><span><b class="dc l4"></b>4+</span><span><span class="dots"><i class="w"></i></span>win</span><span><span class="dots"><i></i></span>loss</span></div>
-    <div class="calday" id="calday"></div></div>
+  <div class="panel calp"><div><h3>Calendar</h3><div class="cal" id="cal"></div>
+    <div class="lgd"><span>Games per day</span><span><b class="dc l1"></b>1</span><span><b class="dc l2"></b>2</span><span><b class="dc l3"></b>3</span><span><b class="dc l4"></b>4+</span><span><span class="dots"><i class="w"></i></span>win</span><span><span class="dots"><i></i></span>loss</span></div></div>
+    <div class="calday" id="calday" aria-live="polite"></div></div>
   <div class="cols">
     <div class="panel"><h3>Deck leaderboard</h3><div class="lb" id="lb"></div></div>
     <div class="panel"><h3>Where you finished</h3><div class="hist" id="place"></div>
@@ -70,7 +70,7 @@
 
 <section class="sec fate" id="fate"><div class="wrap">
   <h2>Deck Picker</h2>
-  <p style="color:var(--mute);max-width:80ch;margin:12px auto 0">Choose one or more groups, then open the pack. One of the commanders inside is your deck.</p>
+  <p style="color:var(--mute);max-width:80ch;margin:12px auto 0">Choose one or more groups, then open the pack. One of the commanders inside is your deck. Hold a group to choose only that one.</p>
   <div class="chips" id="fateChips"></div>
   <div class="stage" id="stage">
     <div class="rcard" id="rdeck"></div>
