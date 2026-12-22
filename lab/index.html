@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Chamber Lab</title>
+<link href="https://fonts.googleapis.com/css2?family=Eczar:wght@500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/mana-font@1.18.0/css/mana.min.css" rel="stylesheet">
+<link href="../css/style.css" rel="stylesheet"><link href="../css/cards.css" rel="stylesheet"><link href="lab.css" rel="stylesheet">
+</head><body class="lab">
+<aside><h1>Chamber Lab</h1><nav id="exps"></nav><div id="ctl"></div>
+ <div class="acts"><button class="btn gold" id="replay">Replay (R)</button><button class="btn" id="copy">Copy settings</button></div>
+ <div id="hud" aria-live="off"></div></aside>
+<main id="stage"></main>
+<canvas id="fx" aria-hidden="true"></canvas>
+<script>window.ASSET_BASE='../'</script>
+<script src="../js/data.js"></script><script src="../js/cards.js"></script><script src="../js/fx.js"></script>
+<script type="module" src="lab.js"></script>
+</body></html>

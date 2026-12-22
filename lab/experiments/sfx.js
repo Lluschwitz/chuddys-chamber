@@ -1,0 +1,13 @@
+/* Sounds made in code with Web Audio: no files to download. Lab only; the site is silent. */
+let ac,out;const boot=v=>{ac??=new AudioContext();ac.resume();if(!out){out=ac.createGain();out.connect(ac.destination)}out.gain.value=v};
+const env=(g,t,a,p,d)=>{g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(p,t+a);g.gain.exponentialRampToValueAtTime(.0001,t+a+d)};
+const tone=(f,{t=0,d=.5,p=.2,type='sine',to=f,a=.005}={})=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+a+d);env(g,n,a,p,d);o.connect(g).connect(out);o.start(n);o.stop(n+a+d+.05)};
+let nb;const noise=({t=0,d=.2,p=.3,f=2000,to=f,q=1,type='bandpass',a=.005}={})=>{if(!nb){nb=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const x=nb.getChannelData(0);for(let i=0;i<x.length;i++)x[i]=Math.random()*2-1}
+ const s=ac.createBufferSource(),b=ac.createBiquadFilter(),g=ac.createGain(),n=ac.currentTime+t;s.buffer=nb;s.loop=true;b.type=type;b.Q.value=q;b.frequency.setValueAtTime(f,n);b.frequency.exponentialRampToValueAtTime(to,n+a+d);env(g,n,a,p,d);s.connect(b).connect(g).connect(out);s.start(n);s.stop(n+a+d+.05)};
+const S={
+ 'Card slide':()=>noise({d:.16,p:.25,f:1800,to:5200,q:.8}),'Card flick':()=>{noise({d:.04,p:.5,f:3800});tone(190,{d:.06,p:.12,to:90})},
+ 'Box open':()=>{noise({d:.09,p:.3,f:700,to:1500});tone(130,{d:.12,p:.25,to:80});noise({t:.09,d:.2,p:.16,f:2200,to:6000,q:.7})},'Foil shimmer':()=>[1568,2093,2637,3136,4186].forEach((f,i)=>tone(f,{t:i*.045,d:.6,p:.05})),
+ 'Pack tear':()=>{for(let i=0;i<9;i++)noise({t:i*.028,d:.035,p:.2+Math.random()*.25,f:2500+i*350,q:1.4})},'Reveal':()=>{noise({d:.5,p:.12,f:400,to:7000,q:.6,a:.3});[392,494,587,784].forEach((f,i)=>tone(f,{t:.35+i*.03,d:1.4,p:.1,type:'triangle'}))},
+ 'White':()=>[784,988,1175].forEach((f,i)=>tone(f,{t:i*.07,d:1.2,p:.1})),'Blue':()=>[660,880,740].forEach((f,i)=>tone(f,{t:i*.09,d:.3,p:.12,to:f*1.5})),'Black':()=>{tone(82,{d:1.2,p:.3,type:'triangle',to:55});noise({d:1,p:.1,f:260,to:120,a:.2})},
+ 'Red':()=>{noise({d:.7,p:.4,f:900,to:250,q:.5});tone(110,{d:.4,p:.25,to:45})},'Green':()=>{[294,370,440].forEach((f,i)=>tone(f,{t:i*.08,d:.7,p:.1,type:'triangle'}));noise({d:.5,p:.07,f:3000,to:5000,a:.15})},'Click':()=>tone(1320,{d:.09,p:.12,to:1760})};
+export default {name:'Sounds',controls:{volume:{type:'range',label:'Volume',min:0,max:1,step:.05,value:.6}},mount(st,s){this.s=s;st.innerHTML=`<h2>Click to play</h2><div class="pads">${Object.keys(S).map(k=>`<button class="btn">${k}</button>`).join('')}</div>`;st.onclick=null;st.querySelectorAll('.pads button').forEach(b=>b.onclick=()=>{boot(this.s.volume);S[b.textContent]()})},update(s){this.s=s;if(out)out.gain.value=s.volume}};

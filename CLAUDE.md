@@ -24,18 +24,41 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
   (stand-in for MPlantin: rules text, battle reports), **Figtree** (UI).
 - Mana symbols: `mana-font` (`<i class="ms ms-u ms-cost ms-shadow">`). They are centered with
   `.ms.ms-cost{display:inline-grid;place-items:center;line-height:1}`; keep that.
-- Per-color effects (`SPAWN` in `js/app.js`): W radiant rays (no feathers), U ripples, B smoke,
-  R stylized flame tongues, G vines and leaves, C prisms.
-- Tap effect: small gold ring and star on any tap (deck colors on deck art). None on drags,
+- Color effects (`MOTIF`, `MARK`, `braid` in `js/fx.js`): thin lines of light that always hug the edge of a frame, with small
+  closed shapes growing from them. W suns, U curling waves, B thorns and moons, R flames, G vine and leaves, C facets.
+  Several colors are braided strands whose marks take turns. The canvas is a child of the frame, so it moves with it.
+- Gold (`--gold`) is the accent, and wins are gold (`--win`). Green only means green mana.
+- Every date uses `UI.date()` (a small calendar tab). Every finish uses `UI.place()`. Never mention the number of players:
+  some games have 3, and the sheet does not track it.
+- Click sparks (`tapFx` in `js/fx.js`): they spiral outward, take the color of what they pass over, and follow frames, lines
+  of text and the window edge. Quick clicking makes them last longer (0.4s to 4s). None on drags,
   none with prefers-reduced-motion. No drag effect.
-- The MTG card frame (hero card, pack card) uses container query units (`cqw`) on `.face`.
-  Card flips hide the far face with a `visibility` swap; without it the back shows mirrored text.
+- **A deck never looks like a single card.** Draw every deck with `UI.deck(d)` (a deck box) and nothing else.
+- **Every real card is clickable to view it bigger.** Draw every real card with `UI.card(id, colors)`, which handles
+  the click (`data-card`) and the foil.
+- Site text says "click", never "tap". It says "mana cost", never "mana value".
+- Only commanders are foil by default. Other cards are flat and still unless he picks a foil for them.
+- Deck Picker: the pack holds commanders. They fan out, one is picked, and it drops into its deck box.
+- Deck art and card scans only: no made-up card frames.
+
+## Performance rules
+
+- Nothing on the page moves while idle. Loops must stop once they settle.
+- Animate only `transform` and `opacity`. No `filter`, `backdrop-filter`, `background-position` or canvas
+  `shadowBlur` animations, and no CSS variables on large containers that change on mouse move.
+- No `backdrop-filter` behind full-screen layers: it made opening a deck stutter. Use a darker background.
+- Foil is one small WebGL canvas that moves to the active card. Do not add a canvas per card.
 
 ## Files
 
 - `index.html`: markup only.
 - `css/style.css`: all styles.
 - `js/data.js`: `SHEET_ID`, `GAMES` snapshot, `RAW` deck list, `ART_META` (card name, artist).
+- `js/cards.js` + `css/cards.css`: shared pieces: `UI.deck`, `UI.card`, `UI.timeline`, `UI.foil`.
+- `js/fx.js`: color effects and tap spark (`FXL`).
+- `lab/`: test pages for looks, foil, timeline, effects, sounds and layouts. Uses the same shared files as the site.
+  `npm run lab`, then http://localhost:4174/lab/. Saves reload the page. One file per experiment in
+  `lab/experiments/`; add it to `EXPS` in `lab/lab.js`. Try new ideas here before touching the site.
 - `js/app.js`: everything else, in one block scope. Sections are marked with `/* ---------- NAME ---------- */`.
 - `art/{id}.jpg` thumbnails, `art/hd/{id}.jpg` high-res art crops, `art/card/{id}.jpg` full card scans
   (from Scryfall), keyed by Archidekt deck id.
@@ -47,17 +70,18 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - Games load live from the Google Sheet (`gviz` JSONP, tab "Magic win Data") when the site is not on
   claude.ai. `GAMES` in `js/data.js` is the fallback snapshot; refresh it now and then.
 - Decks are a snapshot from Archidekt (owner's finished-decks folder). New decks need a new `RAW` row,
-  `ART_META` entry and the three art files (Archidekt API `api/decks/{id}/` for the commander,
+  `ART_META` entry, `npm run lists` (writes `js/lists/{id}.json`, the cards shown by "View all cards"; run it again when
+  he changes a deck; those card images load from Scryfall) and the three art files (Archidekt API `api/decks/{id}/` for the commander,
   Scryfall `cards/{id}` for `art_crop` and `png`; send a browser user agent).
 
 ## How to work (every change)
 
-1. `npm install` once per session (uses system Chrome at /usr/bin/google-chrome if present).
+1. `npm install` once per session (uses system Chrome if present).
 2. Make the change.
 3. `npm run check` (syntax).
 4. **Look at it.** `npm run shots -- <state...>` writes JPEGs to `shots/` for both viewports;
    open them with the Read tool and actually inspect them. For motion, film it:
-   `npm run shots -- --film pack-opening --mobile` (films: `pack-opening`, `hero-flip`, `deck-fx`).
+   `npm run shots -- --film pack-opening --mobile` (films: `pack-opening`, `card-foil`, `deck-fx`).
    Films step the fake clock and CSS animations together, so frames show real timing.
    Add a state or film to `tests/states.mjs` for anything new.
 5. `npm test` runs the screenshot comparisons. If a diff is an intended change, look at
@@ -67,9 +91,4 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
    `npm run shots -- hero --url https://lluschwitz.github.io/chuddys-chamber` to check the live site.
 
 `?test` in the URL seeds randomness and skips the live sheet, so renders repeat exactly.
-Baselines hide the `#fx` canvas (tests/screenshot.css); effects are checked with films.
-
-## Easter egg
-
-Chud Mode: type "chud", the Konami code, or tap the logo 5 times. Retitles the page and rains cabbages.
-Keep it working when you change the header or hero.
+Baselines hide the effect canvases (`#fx`, `.fxc`) (tests/screenshot.css); effects are checked with films.

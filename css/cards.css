@@ -1,0 +1,77 @@
+/* Shared look of real cards, decks and deck timelines. Used by the site and the lab. */
+.rc{position:relative;display:block;width:100%;aspect-ratio:744/1040;padding:0;border:0;background:#0c0b10;border-radius:4.7%/3.4%;cursor:zoom-in;box-shadow:0 10px 26px #000a;touch-action:manipulation}
+.rc img,.rc-foil{position:absolute;inset:0;width:100%;height:100%;border-radius:inherit;display:block}
+.rc-foil{pointer-events:none}
+
+/* Deck: a drawn box, not a card. The angled sides are flat 2D skews, so a resting deck costs nothing.
+   Only the hovered deck moves, and only with transform and opacity. */
+.dk{--w:70cqw;--d:17cqw;--h:80cqw;--lid:21cqw;position:relative;container-type:inline-size;cursor:pointer;animation:dkin .5s both}
+@keyframes dkin{from{opacity:0;transform:translateY(14px)}}
+.dk-obj{position:relative;width:87cqw;height:calc(var(--h) + var(--d));margin:0 auto;padding:0}
+.dk-obj::after{content:"";position:absolute;z-index:-1;left:0;right:-2cqw;bottom:-4cqw;height:14cqw;background:radial-gradient(closest-side,#000c,transparent)}
+.dk-body,.dk-lid{position:absolute;left:0;top:var(--d);width:var(--w);height:var(--h);pointer-events:none}
+.dk-body{z-index:2}.dk-lid{z-index:3;transition:transform .38s cubic-bezier(.3,.8,.3,1),opacity .3s}
+.dk-front{position:absolute;left:0;right:0;overflow:hidden;background:var(--sig);pointer-events:auto}
+.dk-front img{position:absolute;left:0;width:100%;height:var(--h);object-fit:cover}
+.dk-front::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(100deg,#ffffff2b,transparent 24%,transparent 72%,#0004);box-shadow:inset 0 0 0 1.3cqw #0b0818,inset 0 0 0 1.9cqw #ffcf6b8c}
+/* The outline effects and sparks follow: the whole front, lid included. Above the lid. */
+.dk-edge{position:absolute;z-index:4;inset:var(--d) auto auto 0;width:var(--w);height:var(--h);pointer-events:none}
+.dk-body .dk-front{top:var(--lid);bottom:0;border-radius:0 0 0 1.6cqw}
+.dk-body .dk-front img{top:calc(var(--lid)*-1)}
+.dk-lid .dk-front{top:0;height:var(--lid)}.dk-lid .dk-front img{top:0}
+.dk-side,.dk-top,.dk-in{position:absolute;display:block}
+.dk-side{left:100%;width:var(--d);background:linear-gradient(90deg,#0b081866,#0b0818d9),var(--side);box-shadow:inset 0 0 0 .7cqw #0b0818;transform:skewY(-45deg);transform-origin:0 0;pointer-events:auto}
+.dk-body .dk-side{top:var(--lid);bottom:0}.dk-lid .dk-side{top:0;height:var(--lid)}
+.dk-top{left:0;width:100%;bottom:100%;height:var(--d);background:linear-gradient(0deg,#0b081833,#0b08188c),var(--top);box-shadow:inset 0 0 0 .7cqw #0b0818;transform:skewX(-45deg);transform-origin:0 100%;pointer-events:auto}
+.dk-in{left:0;top:var(--lid);width:var(--w);height:var(--d);background:linear-gradient(0deg,#050309,#1b1530);transform:skewX(-45deg);transform-origin:0 100%}
+.dk-pips{position:absolute;left:4.5cqw;bottom:4.5cqw;display:flex;gap:1.2cqw;padding:1.4cqw;border-radius:99px;background:#0a0816c4}
+.dk-pips .ms{font-size:clamp(11px,7cqw,22px)}
+.dk-slot{position:absolute;z-index:1;left:11cqw;top:calc(var(--d) + 1cqw);width:54cqw;transition:transform .42s cubic-bezier(.2,.9,.3,1.15)}
+.dk-slot .rc{box-shadow:0 4px 14px #0009;visibility:hidden}
+.dk.open .rc,.dk:focus-within .rc{visibility:visible}
+.dk.open .dk-obj{margin-top:42cqw}.dk.open .dk-slot{transform:translateY(-52cqw)}
+.dk.open .dk-lid{display:none}
+@media(hover:hover){
+ .dk:hover{z-index:5}.dk:hover .rc{visibility:visible}
+ .dk:not(.open):hover .dk-slot{transform:translateY(-36cqw)}
+ .dk-box:not(.open):hover .dk-lid{transform:translate(16cqw,-46cqw) rotate(16deg);opacity:0}
+}
+.dk:not(.open):focus-within .dk-slot{transform:translateY(-40cqw)}.dk-box:not(.open):focus-within .dk-lid{transform:translate(16cqw,-46cqw) rotate(16deg);opacity:0}
+.dk-info{display:grid;gap:2px;justify-items:center;text-align:center;margin-top:14px}
+.dk-name{font:700 18px/1.2 Eczar,Georgia,serif;color:var(--ink);background:none;border:0;padding:4px 6px;cursor:pointer}
+.dk:hover .dk-name{color:var(--gold)}
+.dk-tag{font-size:13px;font-weight:700;color:var(--gold)}.dk-tag>span{white-space:nowrap}.dk-tag i{font-style:normal}
+/* Tome: a spellbook. Page edges on the side and top, spine on the left, no lid. */
+.dk-tome{--d:13cqw;--w:70cqw;--h:90cqw}.dk-tome .dk-lid .dk-front{height:100%}.dk-tome .dk-lid .dk-side{height:100%}
+.dk-tome .dk-front{border-radius:0!important;box-shadow:none!important}.dk-tome .dk-lid .dk-front::before{content:"";position:absolute;z-index:1;inset:0 auto 0 0;width:9cqw;background:linear-gradient(90deg,#000a,#fff2 45%,#0009),repeating-linear-gradient(0deg,transparent 0 17cqw,#ffcf6b 17cqw 18cqw),var(--side)}
+.dk-tome .dk-side{background:linear-gradient(90deg,#0001,#0005),repeating-linear-gradient(90deg,#e9dfc6 0 1px,#b9ac8c 1px 3px)}.dk-tome .dk-top{background:repeating-linear-gradient(0deg,#f4ecd8 0 1px,#c4b796 1px 3px)}
+.dk-tome .dk-pips{z-index:4;left:12cqw}.dk-tome .dk-body{z-index:4}.dk-tome .dk-body .dk-front,.dk-tome .dk-body .dk-side,.dk-tome .dk-in{display:none}
+.dk-tome.open .dk-lid{display:block}.dk-tome .dk-slot{left:14cqw}
+/* Mat: a wide playmat. */
+.dk-mat{--w:100cqw;--h:56cqw;--d:0cqw}.dk-mat .dk-obj{width:100cqw}.dk-mat .dk-side,.dk-mat .dk-top,.dk-mat .dk-in,.dk-mat .dk-body .dk-front{display:none}
+.dk-mat .dk-lid .dk-front{height:100%;border-radius:3cqw;box-shadow:0 0 0 1.4cqw #0a0816,0 0 0 1.9cqw var(--glow)}.dk-mat .dk-body{z-index:4}
+.dk-mat .dk-slot{width:32cqw;left:60cqw;top:4cqw}.dk-mat.open .dk-lid{display:block}.dk-mat.open .dk-obj{margin-top:28cqw}.dk-mat.open .dk-slot,.dk-mat:not(.open):hover .dk-slot,.dk-mat:not(.open):focus-within .dk-slot{transform:translateY(-26cqw)}
+
+/* Deck timeline. Filled = win, ring = loss, same as the battle log. */
+.tl-sum,.tl-none{color:var(--mute);font-size:14px;margin:0 0 16px}
+.tline{list-style:none;margin:0;padding:0 0 0 34px;position:relative}
+.tline::before{content:"";position:absolute;left:10px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.tl-g{position:relative;padding-bottom:24px}.tl-g:last-child{padding-bottom:0}
+.tl-n{position:absolute;left:-32px;top:5px;width:18px;height:18px;border-radius:50%;border:3px solid #ff8f7a;background:var(--bg2)}
+.tl-g.w .tl-n{background:var(--win);border-color:var(--win)}
+.tl-h{display:flex;align-items:center;gap:10px}.tl-h b{font-weight:700}.tl-h>b{color:#ff8f7a;font-size:16px}.tl-g.w .tl-h>b{color:var(--win)}
+.tl-m{color:var(--mute);font-size:14px}.tl-r{margin-left:auto;font:700 18px/1 Eczar,Georgia,serif}
+.tl-m{color:var(--mute);font-size:14px}.tl-r{margin-left:auto;font:700 18px/1 Eczar,Georgia,serif}
+.tl-m{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:5px}
+.tl-g p{margin:6px 0 0;font:18px/1.4 'Crimson Pro',Georgia,serif;font-variant-numeric:lining-nums}
+@media(max-width:560px){.grid{grid-template-columns:1fr 1fr!important;gap:34px 12px!important}.grid .dk-name{font-size:16px}}
+
+/* Every date on the site */
+.dt{position:relative;flex:none;display:inline-flex;align-items:center;vertical-align:middle;gap:6px;height:28px;padding:2px 10px 0;border:1px solid #ffcf6b70;border-top-width:3px;border-radius:5px;background:#1a1338;color:var(--ink);font:700 17px/1 Eczar,Georgia,serif;font-variant-numeric:lining-nums;white-space:nowrap}
+.dt::before,.dt::after{content:"";position:absolute;top:-6px;width:2px;height:7px;border-radius:2px;background:var(--gold)}.dt::before{left:9px}.dt::after{right:9px}
+.dt b{font:500 15px/1 Eczar,Georgia,serif!important;color:var(--gold)!important}.dt i{font-style:normal}.dt small{font-size:13px;font-weight:500;color:var(--mute)}
+/* Every finish on the site */
+.pl{display:inline-grid;place-items:center;vertical-align:middle;min-width:42px;height:26px;padding:2px 8px 0;border:1px solid;border-radius:99px;font:700 15px/1 Eczar,Georgia,serif;font-variant-numeric:lining-nums;color:#a79dcb}
+.pl-1{color:var(--gold)}.pl-2{color:#d3dcf0}.pl-3{color:#e0a06d}
+.dk.sealed .dk-lid{transform:none!important;opacity:1!important}.dk.sealed .dk-slot{transform:none!important}
+.fxc{position:absolute;pointer-events:none;z-index:9;max-width:none}

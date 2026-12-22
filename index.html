@@ -4,40 +4,44 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Chuddy's Chamber</title>
+<!-- Fonts and mana symbols load without holding up the page: a slow font server must never leave it blank. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Eczar:wght@500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="https://cdn.jsdelivr.net/npm/mana-font@1.18.0/css/mana.min.css" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Eczar:wght@500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link href="https://cdn.jsdelivr.net/npm/mana-font@1.18.0/css/mana.min.css" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="css/style.css" rel="stylesheet">
+<link href="css/cards.css" rel="stylesheet">
 </head>
 <body>
 
 <nav class="top"><div class="wrap">
   <button class="logo" id="logo" aria-label="Chuddy's Chamber, home">
     <svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="#ffcf6b" stroke-width="1.6"><circle cx="20" cy="20" r="17"/><path d="M20 4 34 27H6Z"/><path d="M20 36 6 13h28Z"/></g><circle cx="20" cy="20" r="4" fill="#ffcf6b"/></svg>
-    <span id="logoText">Chuddy's Chamber</span>
+    <span>Chuddy's Chamber</span>
   </button>
   <div class="links">
-    <a href="#vault">Decks</a><a href="#battles">Battles</a><a href="#fate">Pick</a>
+    <a href="#vault">Decks</a><a href="#battles">Games</a><a href="#fate">Picker</a>
   </div>
 </div></nav>
 
 <header class="hero" id="top">
-  <div class="neb" aria-hidden="true"></div><div class="neb b" aria-hidden="true"></div>
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="wrap">
-    <div>
-      <div class="kick" id="kick">Welcome back, Chuddy</div>
-      <h1 id="heroTitle">Your Commander Vault</h1>
-      <div class="cta"><a class="btn gold" href="#vault" style="text-decoration:none">Browse decks</a><a class="btn" href="#fate" style="text-decoration:none">Pick tonight's deck</a></div>
-      <div class="stats" id="heroStats"></div>
-      <div class="sync" id="sync"><i></i><span>Stats from the game log</span></div>
+    <div class="hhead"><h1 id="heroTitle"><small>Welcome back, Chuddy, to your</small> Commander Vault</h1></div>
+    <div class="hstage">
+      <div class="mcirc" aria-hidden="true">
+        <svg viewBox="-500 -170 1000 340" preserveAspectRatio="none"><g fill="none" stroke="#cdbcff"><ellipse rx="488" ry="160" stroke-opacity=".5" stroke-width="1.6"/><ellipse rx="470" ry="153" stroke-opacity=".25"/><ellipse rx="372" ry="121" stroke-opacity=".3" stroke-dasharray="2 9" stroke-width="3" stroke-linecap="round"/><ellipse rx="190" ry="62" stroke-opacity=".35"/><path stroke-opacity=".3" d="M0-157 281 127-455-48H455L-281 127Z"/><path stroke-opacity=".18" d="M0-157 455-48 281 127H-281L-455-48Z"/></g></svg>
+        <b class="mn n-W"><i class="ms ms-w"></i></b><b class="mn n-U"><i class="ms ms-u"></i></b><b class="mn n-B"><i class="ms ms-b"></i></b><b class="mn n-R"><i class="ms ms-r"></i></b><b class="mn n-G"><i class="ms ms-g"></i></b>
+        <s class="hg g-W"></s><s class="hg g-U"></s><s class="hg g-B"></s><s class="hg g-R"></s><s class="hg g-G"></s><s class="hg g-C"></s>
+      </div>
+      <div class="hdecks" id="heroDecks"></div>
     </div>
-    <div class="holo-col"><div class="holo-wrap" id="holo"></div><p class="hint">Tap the art to view it. Tap anywhere else to flip the card.</p></div>
+    <div class="hstats"><span id="heroStats"></span><span class="sync" id="sync"><i></i><span></span></span></div>
   </div>
 </header>
 
 <section class="sec vault" id="vault"><div class="wrap">
-  <div class="sec-h"><div><h2>The Vault</h2><p id="vaultSub">Sorted by most recently played. Tap a deck for its stats and game log.</p></div></div>
+  <div class="sec-h"><div><h2>The Vault</h2><p id="vaultSub">Sorted by most recently played. Click a deck for its stats and game log.</p></div></div>
   <div class="tools">
     <input id="q" type="search" placeholder="Search decks" aria-label="Search decks">
     <select id="sort" aria-label="Sort decks"><option value="recent">Recently played</option><option value="played">Most played</option><option value="wins">Most wins</option><option value="rate">Best win rate</option><option value="name">A to Z</option></select>
@@ -48,7 +52,7 @@
 </div></section>
 
 <section class="sec battles" id="battles"><div class="wrap">
-  <div class="sec-h"><div><h2 id="battleTitle">The Battle Log</h2><p>Every logged game in order. Filled orbs are wins. Tap one for details.</p></div></div>
+  <div class="sec-h"><div><h2 id="battleTitle">Game Logs</h2><p>Every logged game in order. Filled orbs are wins. Click one for details.</p></div></div>
   <div class="tl" id="tl" role="group" aria-label="Games in order"></div>
   <div class="tlkey"><span>● Filled: win</span><span>○ Ring: loss</span><span>Color: the deck's main color</span></div>
   <div class="story" id="story" aria-live="polite"></div>
@@ -65,38 +69,47 @@
 
 
 <section class="sec fate" id="fate"><div class="wrap">
-  <h2>Tonight's Deck</h2>
-  <p style="color:var(--mute);max-width:52ch;margin:12px auto 0">Pick a pool, then open the pack to draw one deck at random.</p>
+  <h2>Deck Picker</h2>
+  <p style="color:var(--mute);max-width:80ch;margin:12px auto 0">Choose one or more groups, then open the pack. One of the commanders inside is your deck.</p>
   <div class="chips" id="fateChips"></div>
   <div class="stage" id="stage">
-    <div class="rcard"><div class="flipper" id="rflip"></div></div>
-    <div class="packw"><button class="pack" id="pack" aria-label="Open the pack to draw a random deck">
+    <div class="rcard" id="rdeck"></div>
+    <div class="fan" id="fan" aria-hidden="true"></div>
+    <button class="pack" id="pack" aria-label="Open the pack to draw a random deck">
       <span class="tear"></span>
-      <span class="pbody"><svg viewBox="0 0 40 40" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><circle cx="20" cy="20" r="17"/><path d="M20 4 34 27H6Z"/><path d="M20 36 6 13h28Z"/></g><circle cx="20" cy="20" r="4.5" fill="currentColor"/></svg>
-        <b>COMMANDER<br>VAULT</b><small id="poolLbl">1 deck · Any deck</small></span>
-    </button></div>
+      <span class="pbody"><span class="pem"><svg viewBox="-60 -60 120 120" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="56" stroke-width="1.6"/><circle r="51" stroke-width=".7" opacity=".6"/><circle r="22" stroke-width="1"/><path stroke-width="1" d="M0-51 30 41.3-48.5-15.8H48.5L-30 41.3Z"/></g></svg><i class="ms ms-w"></i><i class="ms ms-u"></i><i class="ms ms-b"></i><i class="ms ms-r"></i><i class="ms ms-g"></i></span>
+        <b>Commander<br>Vault</b><small id="poolLbl"></small></span>
+    </button>
   </div>
-  <div class="pres" id="pres">Tap the pack to open it</div>
+  <div class="pres" id="pres">Click the pack to open it</div>
   <div class="pacts" id="pacts" hidden><button class="btn gold" id="openPick">Open deck</button><button class="btn" id="again">Draw again</button></div>
 </div></section>
 
 <footer><div class="wrap">
-  <p>Made with <span class="heart">♥</span> for Chuddy by someone who's lost to at least one of these decks.</p>
+  <p>Made with <span class="heart">♥</span> for Chuddy by someone who's lost to these decks.</p>
   <p>Deck art and colors from <a href="https://archidekt.com/folders/1533223">your Archidekt folder</a>. Magic: The Gathering is © Wizards of the Coast; this is a fan-made gift.</p>
-  <small>psst… the vault has a secret. Try typing a certain nickname.</small>
 </div></footer>
 
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Deck details"><div class="modal" id="modal"></div></div>
-<div class="toast" id="toast" role="status"></div>
-<div class="flash" id="flash"></div>
+<div class="dv" id="dv" role="dialog" aria-modal="true" aria-labelledby="dvn">
+  <div class="dvh"><div class="dvt"><h2 id="dvn"></h2><p id="dvc"></p></div>
+    <div class="seg" id="dvg" role="group" aria-label="Group cards by"><button data-g="type">Type</button><button data-g="mv">Mana cost</button><button data-g="cat">Category</button></div>
+    <div class="seg" id="dvl" role="group" aria-label="Layout"><button data-l="stack">Stacked</button><button data-l="full">Full cards</button></div>
+    <label class="dvz" title="Card size"><i></i><input type="range" id="dvz" min="0" step="1" aria-label="Card size"><i></i></label>
+    <button class="close" id="dvx" aria-label="Close card list">×</button></div>
+  <div class="dvb" id="dvb"><aside class="dvp" id="dvp"></aside><div class="dvs" id="dvs"></div></div>
+</div>
 <canvas id="fx" aria-hidden="true"></canvas>
-<div class="av" id="av" role="dialog" aria-modal="true" aria-label="Art viewer">
-  <button class="close" id="avx" aria-label="Close art viewer">×</button>
-  <div class="avs" id="avs"><img id="avi" alt=""></div>
-  <div class="avb"><div><h3 id="avt"></h3><p id="avc"></p></div><div class="seg" id="avseg"><button data-v="art" aria-pressed="true">Art</button><button data-v="card" aria-pressed="false">Full card</button></div></div>
+<div class="av" id="av" role="dialog" aria-modal="true" aria-label="Card viewer">
+  <button class="close" id="avx" aria-label="Close card viewer">×</button>
+  <div class="avs" id="avs"></div>
+  <button class="avn" id="avprev" aria-label="Previous card" hidden>‹</button><button class="avn" id="avnext" aria-label="Next card" hidden>›</button>
+  <div class="avb"><div><h3 id="avt"></h3><p id="avc"></p></div><div id="avfoil"></div><div class="seg" id="avseg"><button data-v="card" aria-pressed="true">Card</button><button data-v="art" aria-pressed="false">Art</button></div></div>
 </div>
 
 <script src="js/data.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/app.js"></script>
 
 </body>

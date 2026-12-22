@@ -1,0 +1,3 @@
+const V=[['Phone',390,844],['Tablet',820,1180],['Laptop',1440,860]];
+export default {name:'Layouts',controls:{section:{type:'select',label:'Section',options:[['top','Top'],['vault','Decks'],['battles','Games'],['fate','Picker']],value:'top'},zoom:{type:'range',label:'Zoom',min:.3,max:1,step:.05,value:.5}},
+ mount(st,s){st.innerHTML=`<h2>The site at three sizes</h2><div class="frames">${V.map(([n,w,h])=>`<figure style="width:${w*s.zoom}px;height:${h*s.zoom+40}px"><iframe title="${n}" src="../index.html?test#${s.section}" width="${w}" height="${h}" style="transform:scale(${s.zoom})"></iframe></figure>`).join('')}</div>`}};

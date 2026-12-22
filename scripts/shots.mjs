@@ -19,8 +19,8 @@ const views = Object.entries(VIEWPORTS).filter(([n]) => (!flag('--mobile') && !f
 
 let server;
 if (!base) {
-  base = 'http://127.0.0.1:4174';
-  server = spawn('python3', ['-m', 'http.server', '4174'], { stdio: 'ignore' });
+  base = 'http://127.0.0.1:4175';
+  server = spawn(process.execPath, ['scripts/lab.mjs'], { stdio: 'ignore', env: { ...process.env, PORT: '4175' } });
   await new Promise((r) => setTimeout(r, 700));
 }
 fs.mkdirSync('shots', { recursive: true });
