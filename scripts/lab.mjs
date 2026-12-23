@@ -6,6 +6,9 @@ const T={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text
 const live=new Set();
 http.createServer((q,a)=>{const u=decodeURIComponent(q.url.split('?')[0]);
   if(u==='/__live'){a.writeHead(200,{'content-type':'text/event-stream','cache-control':'no-store'});a.write(':\n\n');live.add(a);q.on('close',()=>live.delete(a));return}
+  /* The editor reads decks through here, because Archidekt does not let other sites read them from the browser. Deck ids only. */
+  const dk=/^\/api\/deck\/(\d{1,12})$/.exec(u);
+  if(dk){fetch(`https://archidekt.com/api/decks/${dk[1]}/`,{headers:{"User-Agent":"Mozilla/5.0"},signal:AbortSignal.timeout(15000)}).then(async r=>{const b=await r.text();a.writeHead(r.status,{"content-type":"application/json","cache-control":"no-store"});a.end(b)}).catch(()=>a.writeHead(502).end());return}
   let f=path.join(root,u);if(f!==root&&!f.startsWith(root+path.sep)){a.writeHead(403).end();return}
   if(u.endsWith('/'))f=path.join(f,'index.html');
   fs.readFile(f,(e,d)=>{a.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream','cache-control':'no-store'});a.end(e?'Not found':d)});

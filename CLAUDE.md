@@ -63,6 +63,10 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - `lab/`: test pages for looks, foil, timeline, effects, sounds and layouts. Uses the same shared files as the site.
   `npm run lab`, then http://localhost:4174/lab/. Saves reload the page. One file per experiment in
   `lab/experiments/`; add it to `EXPS` in `lab/lab.js`. Try new ideas here before touching the site.
+- `lab/editor/`: deck editor prototype (`index.html`, `editor.js`, `editor.css`, `data.js`). Archidekt stays the home of every deck:
+  load it, edit, copy the text back into its Import menu. Nothing is saved. Archidekt blocks other sites from reading decks, so
+  links load only through `npm run lab` (`/api/deck/{id}`); elsewhere it uses `decks/{id}.json` (`node scripts/editor-decks.mjs`).
+  Class names must not clash with `css/style.css`, which it also loads.
 - `js/app.js`: everything else, in one block scope. Sections are marked with `/* ---------- NAME ---------- */`.
 - `art/{id}.jpg` thumbnails, `art/hd/{id}.jpg` high-res art crops, `art/card/{id}.jpg` full card scans
   (from Scryfall), keyed by Archidekt deck id.

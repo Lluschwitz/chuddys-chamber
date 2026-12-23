@@ -2,6 +2,10 @@
 :root{color-scheme:dark;--win:var(--gold);--bg:#0a0816;--bg2:#120e26;--card:#171232;--line:#2c2552;--ink:#efeaff;--mute:#a9a1c9;--gold:#ffcf6b;--W:#fbe9b7;--U:#4fa8ff;--B:#b388ff;--R:#ff5a3c;--G:#3fd17a;--C:#cfc8e2}
 *{box-sizing:border-box;min-width:0}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
+/* One scroll bar for every scrolling area. Firefox only takes the two colors. */
+::-webkit-scrollbar{width:12px;height:12px}::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}html::-webkit-scrollbar-track{background:#0a0816}
+::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:8px;background:#4b3f86 padding-box}::-webkit-scrollbar-thumb:hover{background-color:#7a68c9}::-webkit-scrollbar-thumb:active{background-color:var(--gold)}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#4b3f86 transparent}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Eczar,Georgia,serif;line-height:1.05;margin:0;font-weight:700}
 .story .st>div,.story q,.sec-h p{font-family:'Crimson Pro',Georgia,serif;font-variant-numeric:lining-nums}
