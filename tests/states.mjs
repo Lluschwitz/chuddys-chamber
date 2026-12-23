@@ -24,6 +24,8 @@ export async function open(page, base) {
   page.on('response', (r) => { if (r.status() >= 400 && !/favicon/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
   // Card images come from Scryfall; use a local scan so tests do not depend on the network.
   await page.route('https://cards.scryfall.io/**', (r) => r.fulfill({ path: 'art/card/28828206.jpg', headers: { 'access-control-allow-origin': '*' } }));
+  // The editor's decks change every night, so tests use one fixed copy.
+  await page.route(/\/editor\/decks\//, (r) => /saved/.test(r.request().url()) ? r.fulfill({ json: {} }) : r.fulfill({ path: 'tests/fixtures/deck.json' }));
   // Fonts are fetched once and kept in node_modules/.cache, so a slow font server cannot fail a test.
   await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, async (r) => {
     const f = path.join(FONT_CACHE, createHash('sha1').update(r.request().url()).digest('hex'));
@@ -48,6 +50,8 @@ export async function open(page, base) {
 
 const at = async (page, sel) => { await page.locator(sel).first().scrollIntoViewIfNeeded(); await page.clock.runFor(300); };
 
+const toEditor = async (p) => { await p.locator('#heroDecks .dk-name').first().click({ force: true }); await p.clock.runFor(600); await p.locator('#seeCards').click(); await p.locator('.tile').first().waitFor(); await p.evaluate(() => document.fonts.ready); await p.clock.runFor(1500); };
+
 export const STATES = {
   'hero': async (p) => { await p.clock.runFor(1200); },
   'card-viewer': async (p) => { await p.locator('#heroDecks .dk-name').first().click({ force: true }); await p.clock.runFor(600); await p.locator('#modal [data-card]').click({ force: true }); await p.clock.runFor(2500); },
@@ -55,7 +59,8 @@ export const STATES = {
   'vault-all': async (p) => { await at(p, '#more'); await p.locator('#more').click({ force: true }); await p.clock.runFor(400); await at(p, '#vault'); },
   'deck-modal': async (p) => { await at(p, '#grid'); await p.locator('#grid [data-id]').first().click({ force: true }); await p.clock.runFor(1200); await p.clock.runFor(4000); },
   'art-viewer': async (p) => { await at(p, '#grid'); await p.locator('#grid [data-id]').first().click({ force: true }); await p.clock.runFor(800); await p.locator('#modal [data-art]').first().click({ force: true, position: { x: 40, y: 40 } }); await p.clock.runFor(800); },
-  'deck-cards': async (p) => { await p.locator('#heroDecks .dk-name').first().click({ force: true }); await p.clock.runFor(600); await p.locator('#seeCards').click(); await p.locator('.dvgp').first().waitFor(); await p.clock.runFor(4000); },
+  'editor': async (p) => { await toEditor(p); },
+  'editor-stats': async (p) => { await toEditor(p); await p.locator('#stats').scrollIntoViewIfNeeded(); await p.locator('.sbx').first().waitFor(); await p.evaluate(() => document.querySelector('#stats').scrollIntoView({ behavior: 'instant' })); await p.clock.runFor(1000); },
   'battles': async (p) => { await at(p, '#battles'); },
   'calendar': async (p) => { await at(p, '#cal'); },
   'pack-closed': async (p) => { await at(p, '#fate'); },

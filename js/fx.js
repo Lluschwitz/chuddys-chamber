@@ -127,7 +127,7 @@ function learn(el,sx,sy){if(EDG.has(el))return;const got=[];EDG.set(el,got);cons
 /* What is at a point, and what it sits in. */
 function probe(x,y,sx,sy){let e=document.elementFromPoint(x,y);for(let n=0;e&&n<7&&e!==document.body&&e!==document.documentElement;n++){const k=e.closest('.dk-obj'),c=e.closest('.rc');if(c||k){learn(c||k.querySelector('.dk-edge'),sx,sy);e=(k||c).parentElement}else{learn(e,sx,sy);e=e.parentElement}}}
 /* Everything visible within R of a click, however small. Piles of cards are left to probe(), because the cards hide each other. */
-const LAYERS=['#av','#dv','#ov'];
+const LAYERS=['#av','#ov'];
 function scan(x,y,R,sx,sy){const top=LAYERS.map($).find(l=>l?.classList.contains('on')),roots=top?[top]:[...document.body.children].filter(n=>!LAYERS.includes('#'+n.id));
   const walk=n=>{if(EDG.has(n)&&!n.children.length)return;const r=n.getBoundingClientRect(),near=r.right>x-R&&r.left<x+R&&r.bottom>y-R&&r.top<y+R;
     if(n.matches('.pile,.flat,.fxc,#fx,#sky,script,style'))return;if(n.matches('.rc')){if(near&&getComputedStyle(n).visibility!=='hidden')learn(n,sx,sy);return}if(n.matches('.dk-obj')){if(near)learn(n.querySelector('.dk-edge'),sx,sy);return}

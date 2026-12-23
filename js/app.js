@@ -79,22 +79,25 @@ function renderGrid(live){
 }
 
 /* ---------- MODAL ---------- */
+/* The deck's cards open in the editor (editor/). Coming back from there shows the window of the deck that was open in it. */
+let shownDeck='';
+addEventListener('pageshow',()=>{let id=null;try{id=sessionStorage.getItem('cc-deck');sessionStorage.removeItem('cc-deck')}catch{}if(id&&!($('#ov').classList.contains('on')&&shownDeck===id))openDeck(id)});
 function openDeck(id){
   const d=DECKS.find(x=>x.id==id);if(!d)return;
   const ov=$('#ov'),m=$('#modal');
   m.setAttribute('style',sig(d.col));
   m.innerHTML=`<button class="close" id="mclose" aria-label="Close">×</button>
    <div class="mart" data-col="${d.col}" data-art="${d.id}" role="button" tabindex="0" aria-label="View art full screen"><img decoding="async" src="art/hd/${d.id}.jpg" alt="Commander art for ${esc(d.name)}"></div>
-   <div class="mhead"><div class="mcard">${UI.card(d.id,d.col)}</div><div><div class="pips">${orbs(d.col)}</div><h2>${esc(d.name)}</h2><p>${esc(UI.cardName(d.id))}</p></div><button class="btn gold" id="seeCards" data-list="${d.id}"><span class="fan3" aria-hidden="true"><i></i><i></i><i></i></span>View all cards</button></div>
+   <div class="mhead"><div class="mcard">${UI.card(d.id,d.col)}</div><div><div class="pips">${orbs(d.col)}</div><h2>${esc(d.name)}</h2><p>${esc(UI.cardName(d.id))}</p></div><a class="btn gold" id="seeCards" href="editor/?deck=${d.id}"><span class="fan3" aria-hidden="true"><i></i><i></i><i></i></span>View and edit cards</a></div>
    <div class="mbody">
    ${d.games.length?`<div class="mstats"><div><b>${d.w}–${d.l}</b><span>record</span></div><div><b>${pct(d.w,d.games.length)}%</b><span>win rate</span></div><div><b>${d.turns.toFixed(1)}</b><span>avg turns</span></div><div><b>${'★'.repeat(Math.round(d.vibe))}</b><span>fun rating</span></div></div>
    <h3>Timeline</h3>${UI.timeline(d)}`
    :`<p style="color:var(--mute);margin-top:18px">No games logged yet.</p>`}
    <p style="margin-top:24px"><a href="https://archidekt.com/decks/${d.id}">Open this deck on Archidekt ↗</a></p></div>`;
-  ov.classList.add('on');document.body.style.overflow='hidden';$('#mclose').focus();setTimeout(()=>{const c=m.querySelector('.rc');if(c?.isConnected&&ov.classList.contains('on')){fx(d.col,c);foil.play(c)}},380);
+  shownDeck=String(id);ov.classList.add('on');document.body.style.overflow='hidden';$('#mclose').focus();setTimeout(()=>{const c=m.querySelector('.rc');if(c?.isConnected&&ov.classList.contains('on')){fx(d.col,c);foil.play(c)}},380);
 }
 /* The page behind stays still while any full-screen layer is open. */
-const unlock=()=>{if(!['#ov','#dv','#av'].some(s=>$(s).classList.contains('on')))document.body.style.overflow=''};
+const unlock=()=>{if(!['#ov','#av'].some(s=>$(s).classList.contains('on')))document.body.style.overflow=''};
 function closeDeck(){foil.release();$('#ov').classList.remove('on');unlock()}
 
 /* ---------- BATTLES ---------- */
@@ -184,49 +187,12 @@ function setArt(first){const c=avList[avI];if(!c)return;const own=typeof c!=='ob
   document.querySelectorAll('#avseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===avView))}
 function openArt(c,view,list=[c]){avList=list;avI=Math.max(0,list.indexOf(c));avView=view;$('#av').classList.add('on');document.body.style.overflow='hidden';setArt(true);$('#avx').focus()}
 const stepArt=k=>{if(avList.length<2)return;avI=(avI+k+avList.length)%avList.length;setArt()};
-function closeArt(){foil.release();$('#av').classList.remove('on');unlock();if($('#dv').classList.contains('on'))peekCard(avList[avI]);}
-
-/* ---------- ALL CARDS OF A DECK ----------
-   Lists are snapshots from Archidekt (npm run lists), loaded when opened. Card images come from Scryfall as they scroll in. */
-const LISTS={};let dvDeck=null,dvCards=[],dvBy='type',dvLay='stack',dvPeek=null;
-const TYPE_ORDER=['Commander','Creature','Planeswalker','Battle','Instant','Sorcery','Artifact','Enchantment','Land','Other'],PLURAL={Commander:'Commander',Sorcery:'Sorceries',Other:'Other'};
-async function openList(id){const d=DECKS.find(x=>x.id==id);if(!d)return;dvDeck=d;foil.release();
-  const dv=$('#dv');dv.setAttribute('style',sig(d.col));$('#dvn').textContent=d.name;$('#dvc').textContent='Loading cards';$('#dvs').innerHTML='';$('#dvp').innerHTML='';dvPeek=null;dv.classList.add('on');document.body.style.overflow='hidden';$('#dvb').scrollTop=0;$('#dvx').focus();
-  try{LISTS[id]??=(await (await fetch(`js/lists/${id}.json`)).json()).map(([name,uid,n,type,mv,col,cat,artist])=>({name,uid,n,type,mv,col,cat,artist}))}
-  catch{$('#dvc').textContent='The card list did not load. Check your connection and open it again.';return}
-  if(dvDeck!==d)return;dvCards=LISTS[id];renderList()}
-/* Card size: nine steps on a laptop. On a phone the steps are 7 to 1 cards across. Remembered. */
-const CW=[54,70,90,112,140,172,212,264,330],small=()=>innerWidth<700,szMax=()=>small()?6:8,szKey=()=>small()?'card-step-phone':'card-step';let szMem={};
-function cardSize(){const v=szMem[szKey()]??(()=>{try{return TEST?null:localStorage.getItem(szKey())}catch{return null}})();return v===null?5:Math.min(+v,szMax())}
-const cardWidth=room=>{if(!small())return Math.min(room,CW[cardSize()]);const n=7-cardSize(),g=n>4?6:12;return Math.floor((room-g*(n-1))/n)};
-function renderList(){const z=$('#dvz');z.max=szMax();z.value=cardSize();const by=new Map(),put=(k,c)=>by.get(k)?.push(c)||by.set(k,[c]);
-  for(const c of dvCards)put(c.type==='Commander'?'Commander':dvBy==='type'?c.type:dvBy==='mv'?(c.type==='Land'?'Lands':c.mv>=7?'7+':String(Math.floor(c.mv))):c.cat,c);
-  const size=l=>l.reduce((n,c)=>n+c.n,0),rank=k=>k==='Commander'?-1:dvBy==='type'?TYPE_ORDER.indexOf(k):dvBy==='mv'?(k==='Lands'?99:parseInt(k)):/^lands?$/i.test(k)?1e4:-size(by.get(k))+1e3;
-  const groups=[...by].sort((a,b)=>rank(a[0])-rank(b[0])||a[0].localeCompare(b[0]));
-  const order=groups.flatMap(g=>g[1]);order.forEach((c,i)=>c.i=i);dvCards=order;
-  const name=k=>dvBy==='type'?PLURAL[k]||k+'s':dvBy==='mv'&&/^\d/.test(k)?`Mana cost ${k}`:k;
-  const lands=size(dvCards.filter(c=>c.type==='Land')),spells=dvCards.filter(c=>c.type!=='Land'),avg=spells.reduce((a,c)=>a+c.mv*c.n,0)/(size(spells)||1);
-  const curve=Array(8).fill(0);for(const c of spells)curve[Math.min(7,Math.floor(c.mv))]+=c.n;const top=Math.max(...curve,1),lbl=i=>i===7?'7+':i;
-  $('#dvc').innerHTML=`<span>${size(dvCards)} cards · ${lands} lands</span><span class="curve" role="img" aria-label="Average mana cost ${avg.toFixed(1)}. Cards at each mana cost: ${curve.map((n,i)=>`${lbl(i)}: ${n}`).join(', ')}">${curve.map((n,i)=>`<span title="Mana cost ${lbl(i)}: ${n} card${n===1?'':'s'}"><i style="height:${n?Math.max(1.5,Math.round(n/top*11)):1}px"></i><b>${lbl(i)}</b></span>`).join('')}<s title="Average mana cost: ${avg.toFixed(1)}" style="left:${(Math.min(avg,7)*16+6.5-4).toFixed(1)}px"></s></span>`;
-  const one=c=>UI.card(c,c.col||'C',{extra:c.n>1?`<span class="qty">×${c.n}</span>`:''}),room=$('#dvs').clientWidth,cw=cardWidth(room),gap=cw<100?6:12,cols=Math.max(1,Math.min(6,Math.floor((room+gap)/(cw+gap))));$('#dvs').style.setProperty('--cw',cw+'px');$('#dvs').style.setProperty('--gap',gap+'px');
-  $('#dvs').className='dvs '+dvLay+(cw<100?' tiny':'');
-  $('#dvs').innerHTML=groups.map(([k,l])=>{let body;
-    if(dvLay==='full')body=`<div class="flat">${l.map(one).join('')}</div>`;
-    else{const n=Math.min(cols,Math.ceil(l.length/8)),h=Math.ceil(l.length/n);body=`<div class="piles" style="--n:${n}">${Array.from({length:n},(_,i)=>`<div class="pile">${l.slice(i*h,i*h+h).map(one).join('')}</div>`).join('')}</div>`}
-    return `<section class="dvgp"><h3>${esc(name(k))}<span>${size(l)}</span></h3>${body}</section>`}).join('');
-  document.querySelectorAll('#dvg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===dvBy));document.querySelectorAll('#dvl button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===dvLay));
-  peekCard(dvPeek&&dvCards.includes(dvPeek)?dvPeek:dvCards[0],true)}
-/* Laptop: the card under the mouse shows large on the left. */
-const wide=matchMedia('(min-width:1000px) and (hover:hover)');
-function peekCard(c,force){if(!wide.matches||typeof c!=='object'||(c===dvPeek&&!force))return;dvPeek=c;
-  document.querySelector('#dvs .rc.now')?.classList.remove('now');document.querySelector(`#dvs .rc[data-i="${c.i}"]`)?.classList.add('now');
-  foil.release();$('#dvp').innerHTML=`${UI.card(c,c.col||'C')}<h3>${esc(c.name)}</h3><p>${esc(c.cat)}</p><p>Illustrated by ${esc(c.artist)}</p>`;clearTimeout(peekCard.t);peekCard.t=setTimeout(()=>{const r=$('#dvp .rc');if(r&&!$('#av').classList.contains('on'))foil.hold(r)},140)}
-function closeList(){clearTimeout(peekCard.t);foil.release();$('#dv').classList.remove('on');unlock()}
+function closeArt(){foil.release();$('#av').classList.remove('on');unlock()}
 
 /* ---------- TAP EFFECT (drawing lives in js/fx.js) ---------- */
 let ptr=null;
 function ptrMove(x,y){if(!ptr)return;if(!ptr.drag&&Math.hypot(x-ptr.x,y-ptr.y)>9)ptr.drag=true;}
-addEventListener('pointerdown',e=>{if(reduce||e.button>0)return;const sc=e.target.closest?.('#dvb,#ov,#avs')||null;ptr={id:e.pointerId,touch:e.pointerType==='touch',x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,drag:false,sc,s0:scr(sc)}},{passive:true,capture:true});
+addEventListener('pointerdown',e=>{if(reduce||e.button>0)return;const sc=e.target.closest?.('#ov,#avs')||null;ptr={id:e.pointerId,touch:e.pointerType==='touch',x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,drag:false,sc,s0:scr(sc)}},{passive:true,capture:true});
 addEventListener('pointermove',e=>{if(ptr&&!ptr.touch&&e.pointerId===ptr.id)ptrMove(e.clientX,e.clientY)},{passive:true,capture:true});
 addEventListener('touchmove',e=>{const t=e.touches[0];if(t&&ptr&&ptr.touch)ptrMove(t.clientX,t.clientY)},{passive:true,capture:true});
 addEventListener('pointercancel',e=>{if(ptr){if(ptr.touch)ptr.drag=true;else ptr=null}},{passive:true,capture:true});
@@ -242,7 +208,7 @@ function size(){const r=Math.min(1.5,devicePixelRatio||1);W=sky.clientWidth;H=sk
   P=Array.from({length:Math.round(W*H/9000)},()=>({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+.3,c:Math.random()<.7?'#ffffff':MC['WUBRG'[Math.floor(Math.random()*5)]],a:.25+Math.random()*.75}));drawSky()}
 function drawSky(){ctx.clearRect(0,0,W,H);for(const p of P){ctx.globalAlpha=p.a;ctx.fillStyle=ctx.shadowColor=p.c;ctx.shadowBlur=p.r*6;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}}
 
-addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#av').classList.contains('on'))closeArt();else if($('#dv').classList.contains('on'))closeList();else closeDeck()}if($('#av').classList.contains('on')&&/^Arrow(Left|Right)$/.test(e.key))stepArt(e.key==='ArrowLeft'?-1:1);});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#av').classList.contains('on'))closeArt();else closeDeck()}if($('#av').classList.contains('on')&&/^Arrow(Left|Right)$/.test(e.key))stepArt(e.key==='ArrowLeft'?-1:1);});
 $('#logo').addEventListener('click',()=>scrollTo({top:0,behavior:reduce?'auto':'smooth'}));
 
 /* ---------- LIVE MODE (works when hosted outside claude.ai) ---------- */
@@ -268,7 +234,7 @@ $('#colorChips').addEventListener('click',e=>{const b=e.target.closest('.chip');
   else{showOnly=showOnly===b.dataset.s?'all':b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===showOnly))}
   renderGrid()});
 $('#more').addEventListener('click',()=>{expanded=!expanded;renderGrid()});
-document.addEventListener('click',e=>{if(e.target.closest('#avs')){if(!e.target.closest('.rc,img'))closeArt();return}const li=e.target.closest('#dv [data-i]');if(li){askTilt();openArt(dvCards[+li.dataset.i],'card',dvCards);return}const ls=e.target.closest('[data-list]');if(ls){openList(ls.dataset.list);return}const cd=e.target.closest('[data-card]');if(cd){askTilt();openArt(cd.dataset.card,'card');return}const av=e.target.closest('[data-art]');if(av){openArt(av.dataset.art,'art');return}const d=e.target.closest('[data-id]');if(d&&!e.target.closest('a')){openDeck(d.dataset.id);return}});
+document.addEventListener('click',e=>{if(e.target.closest('#avs')){if(!e.target.closest('.rc,img'))closeArt();return}const cd=e.target.closest('[data-card]');if(cd){askTilt();openArt(cd.dataset.card,'card');return}const av=e.target.closest('[data-art]');if(av){openArt(av.dataset.art,'art');return}const d=e.target.closest('[data-id]');if(d&&!e.target.closest('a')){openDeck(d.dataset.id);return}});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('#mclose'))closeDeck()});
 $('#tl').addEventListener('click',e=>{const p=e.target.closest('.pip');if(p)showGame(+p.dataset.g)});
 /* Click a group to turn it on or off. Hold one to turn it on by itself. */
@@ -284,11 +250,6 @@ $('#calday').addEventListener('click',e=>{const b=e.target.closest('[data-g]');i
 $('#avx').addEventListener('click',closeArt);$('#avprev').addEventListener('click',()=>stepArt(-1));$('#avnext').addEventListener('click',()=>stepArt(1));
 {let x0=null,y0=0;const v=$('#avs');v.addEventListener('touchstart',e=>{x0=e.touches.length===1?e.touches[0].clientX:null;y0=e.touches[0].clientY},{passive:true});
  v.addEventListener('touchend',e=>{if(x0===null)return;const t=e.changedTouches[0],dx=t.clientX-x0,dy=t.clientY-y0;x0=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*2)stepArt(dx<0?1:-1)},{passive:true})}
-$('#dvx').addEventListener('click',closeList);
-$('#dvz').addEventListener('input',e=>{szMem[szKey()]=+e.target.value;try{localStorage.setItem(szKey(),e.target.value)}catch{}if(dvCards.length){const b=$('#dvb'),k=b.scrollTop/(b.scrollHeight||1);renderList();b.scrollTop=k*b.scrollHeight}});
-$('#dvg').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(b&&dvCards.length){dvBy=b.dataset.g;renderList()}});
-$('#dvl').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(b&&dvCards.length){dvLay=b.dataset.l;renderList()}});
-for(const ev of ['pointerover','focusin'])$('#dvs').addEventListener(ev,e=>{const r=e.target.closest('.rc');if(r)peekCard(dvCards[+r.dataset.i])},{passive:true});
 addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-art]')){e.preventDefault();e.target.click()}});
 /* Foil picker: hover or focus an option to see it on the card, click to use it on every card. */
 {const p=$('#avfoil'),b=e=>e.target.closest('[data-foil]');

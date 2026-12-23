@@ -40,7 +40,9 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - Site text says "click", never "tap". It says "mana cost", never "mana value".
 - The calendar shows exactly five weeks with the current week in the middle.
 - Mana symbols on the top circle light up only while a deck box is hovered.
-- Main action buttons (`.btn.gold`): dark ground, gold line, a star at each end. No solid gold fills.
+- Buttons are flat: `.btn` plain, `.btn.gold` filled violet for the main action. No outlines, stars or gold fills.
+- Scroll bars share one style (top of `css/style.css`). Close buttons sit at the top of a window and scroll away with it.
+- Menus stack: closing one goes back to the one under it.
 - Only commanders are foil by default. Other cards are flat and still unless he picks a foil for them.
 - Deck Picker: the pack holds commanders. They fan out, one is picked, and it drops into its deck box.
 - Deck art and card scans only: no made-up card frames.
@@ -63,10 +65,13 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - `lab/`: test pages for looks, foil, timeline, effects, sounds and layouts. Uses the same shared files as the site.
   `npm run lab`, then http://localhost:4174/lab/. Saves reload the page. One file per experiment in
   `lab/experiments/`; add it to `EXPS` in `lab/lab.js`. Try new ideas here before touching the site.
-- `lab/editor/`: deck editor prototype (`index.html`, `editor.js`, `editor.css`, `data.js`). Archidekt stays the home of every deck:
-  load it, edit, copy the text back into its Import menu. Nothing is saved. Archidekt blocks other sites from reading decks, so
-  links load only through `npm run lab` (`/api/deck/{id}`); elsewhere it uses `decks/{id}.json` (`node scripts/editor-decks.mjs`).
-  Class names must not clash with `css/style.css`, which it also loads.
+- `editor/`: the deck editor (`index.html`, `editor.js`, `editor.css`, `data.js`), opened by "View and edit cards" in a deck's window at
+  `editor/?deck={id}`. Leaving it goes back to that window (`cc-deck` in sessionStorage). It is static: no relay, no database.
+  Archidekt stays the home of every deck: he edits, copies the text back into its Import menu, and nothing is saved here.
+  Archidekt blocks other sites from reading decks, so it opens last night's copy, `editor/decks/{id}.json`. "Import from clipboard"
+  (or Ctrl+V) brings in a newer list he copied from Archidekt, puts his edits back on top, and is remembered on that device until a
+  newer nightly copy exists. Class names must not clash with `css/style.css`, which it also loads.
+- `.github/workflows/decks.yml`: runs `scripts/decks.mjs` every night and commits `editor/decks/`. **Run `git pull` before working.**
 - `js/app.js`: everything else, in one block scope. Sections are marked with `/* ---------- NAME ---------- */`.
 - `art/{id}.jpg` thumbnails, `art/hd/{id}.jpg` high-res art crops, `art/card/{id}.jpg` full card scans
   (from Scryfall), keyed by Archidekt deck id.
@@ -78,8 +83,8 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - Games load live from the Google Sheet (`gviz` JSONP, tab "Magic win Data") when the site is not on
   claude.ai. `GAMES` in `js/data.js` is the fallback snapshot; refresh it now and then.
 - Decks are a snapshot from Archidekt (owner's finished-decks folder). New decks need a new `RAW` row,
-  `ART_META` entry, `npm run lists` (writes `js/lists/{id}.json`, the cards shown by "View all cards"; run it again when
-  he changes a deck; those card images load from Scryfall) and the three art files (Archidekt API `api/decks/{id}/` for the commander,
+  `ART_META` entry, `npm run decks` (writes `editor/decks/{id}.json`, the cards the editor opens; GitHub also runs it every night;
+  those card images load from Scryfall) and the three art files (Archidekt API `api/decks/{id}/` for the commander,
   Scryfall `cards/{id}` for `art_crop` and `png`; send a browser user agent).
 
 ## How to work (every change)

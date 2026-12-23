@@ -7,7 +7,7 @@
     "shots": "node scripts/shots.mjs",
     "test": "playwright test",
     "test:update": "playwright test --update-snapshots",
-    "lists": "node scripts/decklists.mjs",
+    "decks": "node scripts/decks.mjs",
     "check": "node --check js/app.js && node --check js/data.js && node --check js/cards.js && node --check js/fx.js"
   },
   "devDependencies": {
