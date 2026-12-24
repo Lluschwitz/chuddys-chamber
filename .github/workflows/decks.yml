@@ -1,4 +1,4 @@
-# Saves a fresh copy of every deck from Archidekt each night, for the deck editor.
+# Each night: adds new decks from the Archidekt folder to the site and saves a fresh copy of every deck for the editor.
 name: Nightly decks
 on:
   schedule:
@@ -24,7 +24,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git add editor/decks
+          git add editor/decks js/decks.js art
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

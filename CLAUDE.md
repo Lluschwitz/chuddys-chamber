@@ -38,13 +38,22 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - **Every real card is clickable to view it bigger.** Draw every real card with `UI.card(id, colors)`, which handles
   the click (`data-card`) and the foil.
 - Site text says "click", never "tap". It says "mana cost", never "mana value".
-- The calendar shows exactly five weeks with the current week in the middle.
+- The calendar shows exactly four weeks with the current week last. Today has no special look, and no day is outlined until one is clicked.
+- A finish is shown by its place (1st, 2nd...), never with the words "Win" or "Loss". Draw a game with `UI.game(g)`: the timeline and the
+  Game Logs share it. No running record beside a game.
+- Only show numbers he records or that are counted from them. No scores guessed from his comments (there was a "fun rating"; it is gone).
+- The links in the top bar match the section names: Decks, Game Logs, Deck Picker.
+- The big title lights up letter by letter as the page opens. It never changes color on hover.
+- A deck's colors are the colors of all its commanders. When there are two, the deck's window shows both cards and both names.
+- Nothing stays focused after a click (`letGo` in `js/cards.js`): no gold frame, and Space or Enter must not press it again. Windows that
+  open use `UI.focus(el)`, never `el.focus()`. Tab still shows a frame.
 - Mana symbols on the top circle light up only while a deck box is hovered.
 - Buttons are flat: `.btn` plain, `.btn.gold` filled violet for the main action. No outlines, stars or gold fills.
 - Scroll bars share one style (top of `css/style.css`). Close buttons sit at the top of a window and scroll away with it.
 - Menus stack: closing one goes back to the one under it.
 - Only commanders are foil by default. Other cards are flat and still unless he picks a foil for them.
-- Deck Picker: the pack holds commanders. They fan out, one is picked, and it drops into its deck box.
+- Deck Picker: the pack holds one commander. A click or a drag across the top rips it, light in the commander's colors leaks out,
+  the card rises as a dark shape, lights up, and drops into its deck box.
 - Deck art and card scans only: no made-up card frames.
 
 ## Performance rules
@@ -59,19 +68,26 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 
 - `index.html`: markup only.
 - `css/style.css`: all styles.
-- `js/data.js`: `SHEET_ID`, `GAMES` snapshot, `RAW` deck list, `ART_META` (card name, artist).
+- `js/data.js`: `SHEET_ID`, `GAMES` snapshot.
+- `js/decks.js`: `RAW` deck list and `ART_META` (card name, artist). Written by `scripts/decks.mjs`. Tests use a fixed copy,
+  `tests/fixtures/decks.js`, so a new deck does not change the screenshots.
+- `js/pack.js`: the Deck Picker's pack (`PACK`), drawn on one canvas: foil, tear, light, card.
 - `js/cards.js` + `css/cards.css`: shared pieces: `UI.deck`, `UI.card`, `UI.timeline`, `UI.foil`.
 - `js/fx.js`: color effects and tap spark (`FXL`).
 - `lab/`: test pages for looks, foil, timeline, effects, sounds and layouts. Uses the same shared files as the site.
   `npm run lab`, then http://localhost:4174/lab/. Saves reload the page. One file per experiment in
   `lab/experiments/`; add it to `EXPS` in `lab/lab.js`. Try new ideas here before touching the site.
-- `editor/`: the deck editor (`index.html`, `editor.js`, `editor.css`, `data.js`), opened by "View and edit cards" in a deck's window at
+- Editor graphs: each card type keeps one muted color everywhere (`KIND` in `editor/editor.js`). Chances are shown as plain percentages, never as
+  games or little cards. Anything that moves when he changes a setting slides from its old place.
+- `editor/`: the deck editor (`index.html`, `editor.js`, `editor.css`, `data.js`, and `guide.js`, the pictures and steps behind the "i" button;
+  keep it true when a feature changes), opened by "View and edit cards" in a deck's window at
   `editor/?deck={id}`. Leaving it goes back to that window (`cc-deck` in sessionStorage). It is static: no relay, no database.
   Archidekt stays the home of every deck: he edits, copies the text back into its Import menu, and nothing is saved here.
   Archidekt blocks other sites from reading decks, so it opens last night's copy, `editor/decks/{id}.json`. "Import from clipboard"
   (or Ctrl+V) brings in a newer list he copied from Archidekt, puts his edits back on top, and is remembered on that device until a
   newer nightly copy exists. Class names must not clash with `css/style.css`, which it also loads.
-- `.github/workflows/decks.yml`: runs `scripts/decks.mjs` every night and commits `editor/decks/`. **Run `git pull` before working.**
+- `.github/workflows/decks.yml`: runs `scripts/decks.mjs` every night and adds new decks, and commits `editor/decks/`, `js/decks.js`
+  and `art/`. **Run `git pull` before working.**
 - `js/app.js`: everything else, in one block scope. Sections are marked with `/* ---------- NAME ---------- */`.
 - `art/{id}.jpg` thumbnails, `art/hd/{id}.jpg` high-res art crops, `art/card/{id}.jpg` full card scans
   (from Scryfall), keyed by Archidekt deck id.
@@ -82,10 +98,9 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 
 - Games load live from the Google Sheet (`gviz` JSONP, tab "Magic win Data") when the site is not on
   claude.ai. `GAMES` in `js/data.js` is the fallback snapshot; refresh it now and then.
-- Decks are a snapshot from Archidekt (owner's finished-decks folder). New decks need a new `RAW` row,
-  `ART_META` entry, `npm run decks` (writes `editor/decks/{id}.json`, the cards the editor opens; GitHub also runs it every night;
-  those card images load from Scryfall) and the three art files (Archidekt API `api/decks/{id}/` for the commander,
-  Scryfall `cards/{id}` for `art_crop` and `png`; send a browser user agent).
+- Decks come from the owner's "Finished Decks" folder on Archidekt. Each night GitHub runs `npm run decks`, which adds any new deck in that
+  folder (row in `js/decks.js`, three art files from Scryfall, and `editor/decks/{id}.json`). It skips private decks, decks without a
+  commander and subfolders. A deck that leaves the folder stays on the site.
 
 ## How to work (every change)
 

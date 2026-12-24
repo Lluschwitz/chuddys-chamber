@@ -63,10 +63,9 @@
 .tl-n{position:absolute;left:-32px;top:5px;width:18px;height:18px;border-radius:50%;border:3px solid #ff8f7a;background:var(--bg2)}
 .tl-g.w .tl-n{background:var(--win);border-color:var(--win)}
 .tl-h{display:flex;align-items:center;gap:10px}
-.tl-m{color:var(--mute);font-size:14px}.tl-r{margin-left:auto;font:700 18px/1 Eczar,Georgia,serif}
-.tl-m{color:var(--mute);font-size:14px}.tl-r{margin-left:auto;font:700 18px/1 Eczar,Georgia,serif}
+.tl-m{color:var(--mute);font-size:14px}
 .tl-m{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:5px}
-.tl-g p{margin:6px 0 0;font:18px/1.4 'Crimson Pro',Georgia,serif;font-variant-numeric:lining-nums}
+.tl-g p,.story p{margin:6px 0 0;font:18px/1.4 'Crimson Pro',Georgia,serif;font-variant-numeric:lining-nums}
 @media(max-width:560px){.grid{grid-template-columns:1fr 1fr!important;gap:34px 12px!important}.grid .dk-name{font-size:16px}}
 
 /* Every date on the site */

@@ -15,22 +15,13 @@ const norm=s=>String(s).toLowerCase().replace(/[^a-z0-9]/g,'');
 const {esc,MC,orbs,sig,reduce,foil}=UI,{fx,tapFx,scr}=FXL;
 document.addEventListener('error',e=>{if(e.target.tagName==='IMG')e.target.remove()},true);
 const pct=(a,b)=>b?Math.round(a/b*100):0;
-const vibe=s=>{s=s.toLowerCase();
-  if(/^amazing/.test(s))return 5;
-  if(/^(really (good|solid|intense)|great)/.test(s))return 4.5;
-  if(/^(good|pretty (solid|good))/.test(s))return 4;
-  if(/^(not bad|fine|pretty alright|not the worst|not terrible)/.test(s))return 3;
-  if(/^(ok|meh|mid)/.test(s))return 2;
-  return 1.5};
-const satLabel=s=>s.split('(')[0].trim()||s;
-
 let DECKS=[],G=[];
 function compute(){
   G=GAMES.map((r,i)=>({i,date:r[0],deck:r[1],win:/^w/i.test(r[2]),place:+r[3]||0,turns:+r[4]||0,sat:r[5]||'',why:r[6]||''}));
-  DECKS=RAW.map(([id,name,col,art,tags],order)=>{const games=G.filter(g=>norm(g.deck)===norm(name));const w=games.filter(g=>g.win).length;
+  DECKS=RAW.map(([id,name,col],order)=>{const games=G.filter(g=>norm(g.deck)===norm(name));const w=games.filter(g=>g.win).length;
     const last=G.reduce((a,g)=>norm(g.deck)===norm(name)?g.i:a,-1);
-    return {id,name,col,art,tags:tags.split(' '),order,games,last,w,l:games.length-w,rate:games.length?w/games.length:-1,
-      turns:games.length?games.reduce((a,g)=>a+g.turns,0)/games.length:0,place:games.length?games.reduce((a,g)=>a+g.place,0)/games.length:0,vibe:games.length?games.reduce((a,g)=>a+vibe(g.sat),0)/games.length:0}});
+    return {id,name,col,order,games,last,w,l:games.length-w,rate:games.length?w/games.length:-1,
+      turns:games.length?games.reduce((a,g)=>a+g.turns,0)/games.length:0,place:games.length?games.reduce((a,g)=>a+g.place,0)/games.length:0}});
   G.forEach(g=>{g.d=DECKS.find(d=>norm(d.name)===norm(g.deck))});
 }
 const deckColor=d=>MC[d?d.col[0]:'C'];
@@ -38,19 +29,22 @@ const deckColor=d=>MC[d?d.col[0]:'C'];
 /* ---------- HERO ---------- */
 function renderHero(){
   const pl=DECKS.filter(d=>d.games.length),n=G.length,pick=[];
-  /* Four facts, never a wrong one: if one deck holds two of them it shows once with both.
+  /* Facts from the log, never a wrong one: if one deck holds two of them it shows once with both.
      A tie goes to a deck that is not up there yet. Win rate counts decks with at least 3 games. */
   const add=(tag,list,score,only)=>{if(!list.length)return;const best=Math.max(...list.map(score)),tied=list.filter(d=>score(d)===best).sort((a,b)=>b.games.length-a.games.length||b.last-a.last);
     const d=tied.find(x=>!pick.some(p=>p.d===x));if(d)pick.push({tags:[tag],d});else if(!only)pick.find(p=>p.d===tied[0]).tags.push(tag)};
   const some=pl.filter(d=>d.games.length>=3);
-  add('Last played',pl,d=>d.last);add('Most played',pl,d=>d.games.length);add('Highest win rate',some.length?some:pl,d=>d.rate);add('Highest rated',pl,d=>d.vibe);
+  add('Last played',pl,d=>d.last);add('Most played',pl,d=>d.games.length);add('Highest win rate',some.length?some:pl,d=>d.rate);const quick=d=>Math.min(...d.games.filter(g=>g.win&&g.turns).map(g=>g.turns));add('Fastest win',pl.filter(d=>isFinite(quick(d))),d=>-quick(d));
   if(pick.length<3)add('Most wins',pl,d=>d.w,true);
   /* The live game log arrives a moment after the page. Leave the boxes alone unless they really changed, or they blink. */
   const box=$('#heroDecks'),key=pick.map(p=>[p.tags,p.d.id,p.d.w,p.d.l].join()).join('|');
   if(box.dataset.key!==key){const first=!box.dataset.key;box.dataset.key=key;box.dataset.n=pick.length;box.innerHTML=pick.map((p,i)=>UI.deck(p.d,{tag:p.tags,delay:first?150+i*110:-1})).join('')}
   const ten=G.slice(-10);
-  $('#heroStats').innerHTML=`<span><b>${n}</b> games played</span><span class="form" role="img" aria-label="Last ${ten.length} games: ${ten.map(g=>g.win?'win':'loss').join(', ')}">Last ${ten.length}<span>${ten.map(g=>`<i class="${g.win?'w':''}" title="${esc(UI.dateText(g.date)+', '+g.deck+', '+(g.win?'win':'loss'))}"></i>`).join('')}</span></span>`;
+  $('#heroStats').innerHTML=`<span><b>${n}</b> games logged</span><span class="form" role="img" aria-label="Last ${ten.length} games: ${ten.map(g=>UI.placeText(g.place)).join(', ')}">Last ${ten.length}<span>${ten.map(g=>`<i class="${g.win?'w':''}" title="${esc(UI.dateText(g.date)+', '+g.deck+', '+UI.placeText(g.place))}"></i>`).join('')}</span></span>`;
 }
+/* The title: gold letters that light up in the five colors, once, when the page opens. Only opacity moves. */
+{const h=$('#heroTitle'),t=h.textContent;h.setAttribute('aria-label',t);let i=0;const n=t.replace(/ /g,'').length;
+ h.innerHTML=t.split(' ').map(w=>`<span class="hw" aria-hidden="true">${[...w].map(c=>`<span class="hl" data-l="${esc(c)}" style="--i:${i};--lc:${MC['WUBRG'[Math.min(4,Math.floor(i++/n*5))]]}">${esc(c)}</span>`).join('')}</span>`).join(' ')}
 /* The mana circle lights up in the colors of a deck only while it is being looked at. */
 const light=c=>{$('#top').dataset.lit=c},heroDeck=e=>e.target.closest?.('#heroDecks .dk');
 for(const [on,off] of [['pointerover','pointerout'],['focusin','focusout']]){
@@ -75,7 +69,7 @@ function renderGrid(live){
   $('#grid').innerHTML=list.length?list.map((d,i)=>UI.deck(d,{delay:live===true?-1:Math.min(i,12)*40})).join('')
     :'<p class="empty">No decks match.</p>';
   $('#more').hidden=!!q||total<=4;$('#more').textContent=expanded?'Show fewer':`Show all ${total} decks`;
-  $('#vaultSub').textContent=`${DECKS.length} finished decks, ${DECKS.filter(d=>d.games.length).length} with logged games. Sorted by most recently played.`;
+  $('#vaultSub').textContent=`${DECKS.length} finished decks, ${DECKS.filter(d=>d.games.length).length} with logged games.`;
 }
 
 /* ---------- MODAL ---------- */
@@ -84,17 +78,17 @@ let shownDeck='';
 addEventListener('pageshow',()=>{let id=null;try{id=sessionStorage.getItem('cc-deck');sessionStorage.removeItem('cc-deck')}catch{}if(id&&!($('#ov').classList.contains('on')&&shownDeck===id))openDeck(id)});
 function openDeck(id){
   const d=DECKS.find(x=>x.id==id);if(!d)return;
-  const ov=$('#ov'),m=$('#modal');
+  const ov=$('#ov'),m=$('#modal'),two=UI.leads(d.id)[1];
   m.setAttribute('style',sig(d.col));
   m.innerHTML=`<button class="close" id="mclose" aria-label="Close">×</button>
    <div class="mart" data-col="${d.col}" data-art="${d.id}" role="button" tabindex="0" aria-label="View art full screen"><img decoding="async" src="art/hd/${d.id}.jpg" alt="Commander art for ${esc(d.name)}"></div>
-   <div class="mhead"><div class="mcard">${UI.card(d.id,d.col)}</div><div><div class="pips">${orbs(d.col)}</div><h2>${esc(d.name)}</h2><p>${esc(UI.cardName(d.id))}</p></div><a class="btn gold" id="seeCards" href="editor/?deck=${d.id}"><span class="fan3" aria-hidden="true"><i></i><i></i><i></i></span>View and edit cards</a></div>
+   <div class="mhead"><div class="mcard${two?' two':''}">${UI.card(d.id,d.col)}${two?UI.card(two,d.col):''}</div><div><div class="pips">${orbs(d.col)}</div><h2>${esc(d.name)}</h2><p>${esc(UI.leads(d.id).map(UI.cardName).join(' and '))}</p></div><a class="btn gold" id="seeCards" href="editor/?deck=${d.id}"><span class="fan3" aria-hidden="true"><i></i><i></i><i></i></span>View and edit cards</a></div>
    <div class="mbody">
-   ${d.games.length?`<div class="mstats"><div><b>${d.w}–${d.l}</b><span>record</span></div><div><b>${pct(d.w,d.games.length)}%</b><span>win rate</span></div><div><b>${d.turns.toFixed(1)}</b><span>avg turns</span></div><div><b>${'★'.repeat(Math.round(d.vibe))}</b><span>fun rating</span></div></div>
+   ${d.games.length?`<div class="mstats"><div><b>${d.w}–${d.l}</b><span>record</span></div><div><b>${pct(d.w,d.games.length)}%</b><span>win rate</span></div><div><b>${d.turns.toFixed(1)}</b><span>avg turns</span></div></div>
    <h3>Timeline</h3>${UI.timeline(d)}`
    :`<p style="color:var(--mute);margin-top:18px">No games logged yet.</p>`}
    <p style="margin-top:24px"><a href="https://archidekt.com/decks/${d.id}">Open this deck on Archidekt ↗</a></p></div>`;
-  shownDeck=String(id);ov.classList.add('on');document.body.style.overflow='hidden';$('#mclose').focus();setTimeout(()=>{const c=m.querySelector('.rc');if(c?.isConnected&&ov.classList.contains('on')){fx(d.col,c);foil.play(c)}},380);
+  shownDeck=String(id);ov.classList.add('on');document.body.style.overflow='hidden';UI.focus($('#mclose'));setTimeout(()=>{const c=m.querySelector('.rc');if(c?.isConnected&&ov.classList.contains('on')){fx(d.col,c);foil.play(c)}},380);
 }
 /* The page behind stays still while any full-screen layer is open. */
 const unlock=()=>{if(!['#ov','#av'].some(s=>$(s).classList.contains('on')))document.body.style.overflow=''};
@@ -103,7 +97,7 @@ function closeDeck(){foil.release();$('#ov').classList.remove('on');unlock()}
 /* ---------- BATTLES ---------- */
 let pickedGame=G.length-1;
 function renderBattles(){
-  $('#tl').innerHTML=G.map(g=>`<button class="pip ${g.win?'win':''}" style="--c:${deckColor(g.d)}" data-g="${g.i}" aria-pressed="${g.i===pickedGame}" aria-label="${esc(UI.dateText(g.date)+' '+g.deck+' '+(g.win?'win':'loss'))}"></button>`).join('');
+  $('#tl').innerHTML=G.map(g=>`<button class="pip ${g.win?'win':''}" style="--c:${deckColor(g.d)}" data-g="${g.i}" aria-pressed="${g.i===pickedGame}" aria-label="${esc(UI.dateText(g.date)+' '+g.deck+' '+UI.placeText(g.place))}"></button>`).join('');
   showGame(pickedGame);
   const played=DECKS.filter(d=>d.games.length).sort((a,b)=>b.w-a.w||b.rate-a.rate||b.games.length-a.games.length);
   const mx=Math.max(...played.map(d=>d.games.length));
@@ -115,69 +109,64 @@ function renderBattles(){
   const tm=Math.max(...tb.map(t=>t[1]));
   $('#turns').innerHTML=tb.map(([l,c,w])=>`<div class="hr"><span>${l}</span><span class="tr"><i style="width:${c/tm*100}%;background:linear-gradient(90deg,#4fa8ff,#b388ff)"></i></span><b>${c}</b></div>`).join('');
   const longest=G.reduce((a,g)=>g.turns>a.turns?g:a,G[0]||{turns:0,deck:''});
-  const fun=G.filter(g=>vibe(g.sat)>=4).length;
   const fav=[...DECKS].sort((a,b)=>b.games.length-a.games.length)[0];
   const tile=(d,n,b,t)=>`<div class="sd"${d?` data-id="${d.id}"`:''}>${mini(d)}<div><b>${b}</b><span>${t}</span>${d?nameBtn(d):esc(n)}</div></div>`;
-  $('#mini').innerHTML=tile(longest.d,longest.deck,`${longest.turns} turns`,'Longest game')+(fav?tile(fav,'',`${fav.games.length} games`,'Most played'):'')+`<div class="sr"><b>${pct(fun,G.length)}%</b><span>of games rated good or better</span></div>`;
+  $('#mini').innerHTML=tile(longest.d,longest.deck,`${longest.turns} turns`,'Longest game')+(fav?tile(fav,'',`${fav.games.length} games`,'Most played'):'');
 }
 /* A deck's name that opens the deck. Plain text if the log names a deck that is not in his folder. */
 const nameBtn=d=>`<button type="button" class="dn-b" data-id="${d.id}">${esc(d.name)}</button>`,deckName=g=>g.d?nameBtn(g.d):esc(g.deck),mini=d=>d?UI.deck(d,{mini:true}):'';
 function showGame(i){const g=G[i];if(!g){$('#story').innerHTML='';return}pickedGame=i;
   document.querySelectorAll('.pip').forEach(p=>p.setAttribute('aria-pressed',+p.dataset.g===i));
-  $('#story').innerHTML=`<div class="st"><div class="meta">${UI.date(g.date)}<span class="res ${g.win?'w':'l'}">${g.win?'Win':'Loss'}</span>${UI.place(g.place)}<span>${g.turns} turns</span><span>Game ${i+1} of ${G.length}</span></div>
-   <h3>${deckName(g)}</h3><div>${esc(g.why)}</div><q>“${esc(g.sat)}”</q></div>${g.d?UI.deck(g.d,{info:false,delay:-1}):''}`}
+  $('#story').innerHTML=`<div class="st"><h3>${deckName(g)}</h3>${UI.game(g,true)}</div>${g.d?UI.deck(g.d,{info:false,delay:-1}):''}`}
 
 /* ---------- TONIGHT'S DECK (pack) ---------- */
 const POOLS=[['all','Any deck',()=>true],['new','Never played',d=>!d.games.length],['hot','Winning record',d=>d.games.length&&d.rate>=.5],['redeem','No wins yet',d=>d.games.length&&!d.w],['W','White',d=>d.col.includes('W')],['U','Blue',d=>d.col.includes('U')],['B','Black',d=>d.col.includes('B')],['R','Red',d=>d.col.includes('R')],['G','Green',d=>d.col.includes('G')]];
-const fateSel=new Set();let ripping=false,opened=false;
+let packKey=null;const fateSel=new Set();let ripping=false,opened=false;
 function poolList(){return (()=>{const on=POOLS.filter(p=>fateSel.has(p[0]));return on.length?DECKS.filter(d=>on.some(p=>p[2](d))):DECKS})()}
 function renderFateChips(){const box=$('#fateChips');if(!box.children.length)box.innerHTML=POOLS.map(([k,n])=>`<button class="chip" data-f="${k}">${/^[WUBRG]$/.test(k)?orbs(k):''}${n}</button>`).join('');
   for(const b of box.children){const k=b.dataset.f;b.setAttribute('aria-pressed',k==='all'?!fateSel.size:fateSel.has(k))}
-  const n=poolList().length;const on=POOLS.filter(p=>fateSel.has(p[0])),pc=[...fateSel].filter(k=>MC[k]);$('#poolLbl').textContent=`${on.length>2?on.length+' groups':on.map(p=>p[1]).join(' + ')||'Any deck'} · ${n} deck${n===1?'':'s'}`;
-  $('#stage').style.setProperty('--pk',MC[pc[0]]||'#8f6bff');$('#stage').style.setProperty('--pk2',MC[pc[pc.length-1]]||'#8f6bff')}
-/* The pack holds commanders. It tears, up to five fan out, the light hops between them and settles on one,
-   and that commander drops into its own deck box. */
-const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms));
-async function ripPack(){if(ripping||opened)return;const list=poolList();if(!list.length){$('#pres').textContent='No decks in that pool.';return}
-  ripping=true;const st=$('#stage'),fan=$('#fan'),mix=[...list];for(let i=mix.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[mix[i],mix[j]]=[mix[j],mix[i]]}
-  const five=mix.slice(0,5),n=five.length,win=Math.floor(Math.random()*n),d=five[win],mid=(n-1)/2,gap=Math.min(74,(st.offsetWidth-178)/4);
-  $('#pres').textContent='';
-  fan.innerHTML=five.map((x,i)=>`<div class="pc" style="--x:${(i-mid)*gap}px;--y:${(i-mid)**2*7}px;--r:${(i-mid)*7}deg;transition-delay:${i*45}ms"><div class="rc" data-col="${x.col}"><img src="art/card/${x.id}.jpg" alt="" draggable="false"></div></div>`).join('');
-  const pcs=[...fan.children];$('#rdeck').innerHTML=UI.deck(d,{info:false,open:true});
-  st.classList.add('shake');await wait(420);st.classList.remove('shake');st.classList.add('torn');await wait(260);st.classList.add('fanned');await wait(850);
-  pcs.forEach(p=>p.style.transitionDelay='0ms');
-  if(n>1){const hops=n*2+win;for(let i=0;i<=hops;i++){pcs.forEach((p,k)=>p.classList.toggle('hl',k===i%n));await wait(55+(i/hops)**3*230)}}
-  await wait(260);const w=pcs[win];w.classList.add('won');st.classList.add('chosen');await wait(620);
-  /* land exactly on the card that sticks out of the box, then swap */
-  const s=$('#rdeck .dk-slot').getBoundingClientRect(),f=fan.getBoundingClientRect();
-  w.style.transform=`translate(${s.left+s.width/2-f.left}px,${s.top+s.height/2-f.top}px) scale(${s.width/w.offsetWidth})`;await wait(460);
-  st.classList.add('boxed');fan.innerHTML='';const k=$('#rdeck .dk');await wait(60);k.classList.add('sealed');k.classList.remove('open');await wait(480);
-  fx(d.col,k.querySelector('.dk-edge'));setTimeout(()=>k.classList.remove('sealed'),2600);
-  ripping=false;opened=true;$('#pres').innerHTML=`<b>${esc(d.name)}</b><span>${d.games.length?`${d.w}–${d.l} · last played ${UI.date(d.games[d.games.length-1].date)}`:'No games logged yet'}</span>`;
-  $('#openPick').dataset.id=d.id;$('#pacts').hidden=false;
-}
-function resetPack(){if(ripping)return;opened=false;$('#stage').className='stage';$('#rdeck').innerHTML='';$('#fan').innerHTML='';$('#pacts').hidden=true;$('#pres').textContent='Click the pack to open it'}
+  const l=poolList(),n=l.length,on=POOLS.filter(p=>fateSel.has(p[0])),pc=[...fateSel].filter(k=>MC[k]),key=[...fateSel].sort().join()+n;if(key===packKey)return;packKey=key;
+  const front=[...l].sort((a,b)=>b.games.length-a.games.length)[0]||DECKS[0];
+  PACK.look({a:MC[pc[0]]||'#8f6bff',b:MC[pc[pc.length-1]]||'#8f6bff',mc:MC,on:pc,art:`art/hd/${front.id}.jpg`,label:`${on.length>2?on.length+' groups':on.map(p=>p[1]).join(' + ')||'Any deck'} · ${n} deck${n===1?'':'s'}`})}
+/* One commander is in the pack (js/pack.js draws the opening). It lights up, then drops into its own deck box. */
+const wait=ms=>new Promise(r=>setTimeout(r,reduce?0:ms)),HINT='Click the pack, or drag across the top to rip it';let drawn=null;
+PACK.init($('#pack'),$('#packc'),{
+  begin(){if(opened)return null;const l=poolList();if(!l.length){$('#pres').textContent='No decks in these groups.';return null}drawn=l[Math.floor(Math.random()*l.length)];return {cols:[...drawn.col].map(k=>MC[k]),src:`art/card/${drawn.id}.jpg`}},
+  lock(){ripping=true;$('#pres').textContent='';$('#stage').classList.add('going')},
+  partly(){$('#pres').textContent='Keep ripping, or click to open it'},hidden:()=>opened,
+  async done(){const d=drawn,st=$('#stage'),fan=$('#fan');
+    fan.innerHTML=`<div class="pc"><div class="rc" data-col="${d.col}"><img src="art/card/${d.id}.jpg" alt="" draggable="false"></div></div>`;$('#rdeck').innerHTML=UI.deck(d,{info:false,open:true});const w=fan.firstChild;
+    await w.querySelector('img').decode().catch(()=>{});await wait(40);PACK.hide();fx(d.col,w.firstChild);await wait(1250);
+    st.classList.add('chosen');await wait(620);
+    /* land exactly on the card that sticks out of the box, then swap */
+    const s=$('#rdeck .dk-slot').getBoundingClientRect(),f=fan.getBoundingClientRect();
+    w.style.transform=`translate(${s.left+s.width/2-f.left}px,${s.top+s.height/2-f.top}px) scale(${s.width/w.offsetWidth})`;await wait(460);
+    st.classList.add('boxed');fan.innerHTML='';const k=$('#rdeck .dk');await wait(60);k.classList.add('sealed');k.classList.remove('open');await wait(480);
+    fx(d.col,k.querySelector('.dk-edge'));setTimeout(()=>k.classList.remove('sealed'),2600);
+    ripping=false;opened=true;$('#pres').innerHTML=`<b>${esc(d.name)}</b><span>${d.games.length?`${d.w}–${d.l} · last played ${UI.date(d.games[d.games.length-1].date)}`:'No games logged yet'}</span>`;
+    $('#openPick').dataset.id=d.id;$('#pacts').hidden=false}});
+function resetPack(){if(ripping)return;opened=false;$('#stage').className='stage';$('#rdeck').innerHTML='';$('#fan').innerHTML='';$('#pacts').hidden=true;$('#pres').textContent=HINT;PACK.reset()}
 
 /* ---------- CALENDAR ---------- */
 const pd=s=>{const [m,d,y]=String(s).split('/').map(Number);return new Date(y,m-1,d)};
-let calSel='';
-/* Exactly five weeks with this week in the middle. The games of the chosen day are listed beside it. */
+let calSel='',calPicked=false;
+/* Exactly four weeks: this week in the last row and the three before it. The games of the chosen day are listed beside it. */
 function renderCal(){
   const by={};G.forEach(g=>{const k=pd(g.date).toDateString();(by[k]??=[]).push(g)});
-  const now=new Date(),y=now.getFullYear(),m=now.getMonth(),start=now.getDate()-now.getDay()-14;
-  const days=Array.from({length:35},(_,i)=>new Date(y,m,start+i)),keys=days.map(d=>d.toDateString());
+  const now=new Date(),y=now.getFullYear(),m=now.getMonth(),start=now.getDate()-now.getDay()-21;
+  const days=Array.from({length:28},(_,i)=>new Date(y,m,start+i)),keys=days.map(d=>d.toDateString());
   if(!keys.includes(calSel)||!by[calSel])calSel=keys.filter(k=>by[k]).pop()||'';
   $('#cal').innerHTML='SMTWTFS'.split('').map(c=>`<span class="dn">${c}</span>`).join('')+days.map((dt,i)=>{const k=keys[i],gs=by[k]||[],n=dt.getDate();
-    const cls=`dc${dt>now?' off':''}${k===now.toDateString()?' today':''}`,lbl=`<span class="dcn">${i===0||n===1?`<small>${dt.toLocaleDateString('en-US',{month:'short'})}</small> `:''}${n}</span>`;
-    return gs.length?`<button class="${cls} l${Math.min(4,gs.length)}" data-day="${k}" aria-pressed="${k===calSel}" aria-label="${dt.toLocaleDateString(undefined,{month:'long',day:'numeric'})}: ${gs.length} game${gs.length>1?'s':''}, ${gs.filter(g=>g.win).length} won">${lbl}<span class="dots">${gs.map(g=>`<i class="${g.win?'w':''}"></i>`).join('')}</span></button>`:`<span class="${cls}">${lbl}</span>`}).join('');
+    const cls=`dc${dt>now?' off':''}`,lbl=`<span class="dcn">${i===0||n===1?`<small>${dt.toLocaleDateString('en-US',{month:'short'})}</small> `:''}${n}</span>`;
+    return gs.length?`<button class="${cls} l${Math.min(4,gs.length)}" data-day="${k}" aria-pressed="${calPicked&&k===calSel}" aria-label="${dt.toLocaleDateString(undefined,{month:'long',day:'numeric'})}: ${gs.length} game${gs.length>1?'s':''}, ${gs.filter(g=>g.win).length} won">${lbl}<span class="dots">${gs.map(g=>`<i class="${g.win?'w':''}"></i>`).join('')}</span></button>`:`<span class="${cls}">${lbl}</span>`}).join('');
   const gs=by[calSel]||[];
-  $('#calday').innerHTML=gs.length?`<div class="cdh">${UI.date(pd(gs[0].date))}<span>${gs.length} game${gs.length>1?'s':''}</span></div>${gs.map(g=>`<div class="cdr">${mini(g.d)}<button data-g="${g.i}" aria-label="Show this game: ${esc(g.d?g.d.name:g.deck)}"><b>${esc(g.d?g.d.name:g.deck)}</b><span><span class="res ${g.win?'w':'l'}">${g.win?'Win':'Loss'}</span>${UI.place(g.place)}<span>${g.turns} turns</span></span></button></div>`).join('')}`:'<p class="empty">No games in these five weeks.</p>';
+  $('#calday').innerHTML=gs.length?`<div class="cdh">${UI.date(pd(gs[0].date))}<span>${gs.length} game${gs.length>1?'s':''}</span></div>${gs.map(g=>`<div class="cdr">${mini(g.d)}<button data-g="${g.i}" aria-label="Show this game: ${esc(g.d?g.d.name:g.deck)}"><b>${esc(g.d?g.d.name:g.deck)}</b><span>${UI.place(g.place)}<span>${g.turns} turns</span></span></button></div>`).join('')}`:'<p class="empty">No games in these four weeks.</p>';
 }
 
 /* ---------- ART VIEWER ---------- */
 /* Shows a commander (deck id) or any card of a deck list. With a list, arrows, arrow keys and swipes move through it. */
 let avList=[],avI=0,avView='card';
-function setArt(first){const c=avList[avI];if(!c)return;const own=typeof c!=='object',d=own?DECKS.find(x=>x.id==c):null;if(own&&!d)return;
+function setArt(first){const c=avList[avI];if(!c)return;const own=typeof c!=='object',d=own?DECKS.find(x=>x.id==parseInt(c)):null;if(own&&!d)return;
   const m=own?ART_META[c]||['','']:[c.name,c.artist],col=own?d.col:c.col||'C',s=$('#avs'),big=avView==='card';foil.release();
   s.innerHTML=big?`<div class="avcard">${UI.card(c,col,{focus:true})}</div>`:`<img src="${own?`art/hd/${c}.jpg`:UI.shot(c,'art_crop')}" alt="Art from ${esc(m[0])}">`;
   if(big){const r=s.querySelector('.rc');foil.hold(r);if(first)fx(col,r)}$('#avfoil').innerHTML=big?foil.picker(typeof c==='object'&&c.type!=='Commander'):'';
@@ -185,7 +174,7 @@ function setArt(first){const c=avList[avI];if(!c)return;const own=typeof c!=='ob
   $('#avprev').hidden=$('#avnext').hidden=avList.length<2;
   if(avList.length>1&&big)for(const k of [1,-1]){const n=avList[(avI+k+avList.length)%avList.length];const i=new Image();i.crossOrigin='anonymous';i.src=UI.shot(n,'large')}
   document.querySelectorAll('#avseg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===avView))}
-function openArt(c,view,list=[c]){avList=list;avI=Math.max(0,list.indexOf(c));avView=view;$('#av').classList.add('on');document.body.style.overflow='hidden';setArt(true);$('#avx').focus()}
+function openArt(c,view,list=[c]){avList=list;avI=Math.max(0,list.indexOf(c));avView=view;$('#av').classList.add('on');document.body.style.overflow='hidden';setArt(true);UI.focus($('#avx'))}
 const stepArt=k=>{if(avList.length<2)return;avI=(avI+k+avList.length)%avList.length;setArt()};
 function closeArt(){foil.release();$('#av').classList.remove('on');unlock()}
 
@@ -215,7 +204,7 @@ $('#logo').addEventListener('click',()=>scrollTo({top:0,behavior:reduce?'auto':'
 function tryLive(){
   window.__chuddySheet=res=>{try{const rows=res.table.rows.map(r=>r.c.map(c=>c?(c.f??c.v):''));
     const ok=rows.filter(r=>r[1]&&/^(win|lose|loss)/i.test(String(r[2]))).map(r=>[String(r[0]),String(r[1]),String(r[2]),+r[3],+r[4],String(r[5]||''),String(r[6]||'')]);
-    if(ok.length){GAMES=ok;compute();renderAll(true);$('#sync').classList.add('live');$('#sync span').innerHTML=`Last game ${UI.date(G[G.length-1].date)}`}}catch(e){}};
+    if(ok.length){GAMES=ok;compute();renderAll(true);$('#sync span').innerHTML=`Last game ${UI.date(G[G.length-1].date)}`}}catch(e){}};
   const s=document.createElement('script');s.src=`https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=responseHandler:__chuddySheet&sheet=Magic%20win%20Data`;s.onerror=()=>s.remove();document.body.appendChild(s);
 }
 
@@ -234,7 +223,7 @@ $('#colorChips').addEventListener('click',e=>{const b=e.target.closest('.chip');
   else{showOnly=showOnly===b.dataset.s?'all':b.dataset.s;document.querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x.dataset.s===showOnly))}
   renderGrid()});
 $('#more').addEventListener('click',()=>{expanded=!expanded;renderGrid()});
-document.addEventListener('click',e=>{if(e.target.closest('#avs')){if(!e.target.closest('.rc,img'))closeArt();return}const cd=e.target.closest('[data-card]');if(cd){askTilt();openArt(cd.dataset.card,'card');return}const av=e.target.closest('[data-art]');if(av){openArt(av.dataset.art,'art');return}const d=e.target.closest('[data-id]');if(d&&!e.target.closest('a')){openDeck(d.dataset.id);return}});
+document.addEventListener('click',e=>{if(e.target.closest('#avs')){if(!e.target.closest('.rc,img'))closeArt();return}const cd=e.target.closest('[data-card]');if(cd){askTilt();openArt(cd.dataset.card,'card',UI.leads(parseInt(cd.dataset.card)));return}const av=e.target.closest('[data-art]');if(av){openArt(av.dataset.art,'art');return}const d=e.target.closest('[data-id]');if(d&&!e.target.closest('a')){openDeck(d.dataset.id);return}});
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.closest('#mclose'))closeDeck()});
 $('#tl').addEventListener('click',e=>{const p=e.target.closest('.pip');if(p)showGame(+p.dataset.g)});
 /* Click a group to turn it on or off. Hold one to turn it on by itself. */
@@ -244,8 +233,8 @@ $('#tl').addEventListener('click',e=>{const p=e.target.closest('.pip');if(p)show
  for(const n of ['pointerup','pointercancel','pointerleave'])box.addEventListener(n,stop,{passive:true});
  box.addEventListener('contextmenu',e=>{if(held)e.preventDefault()});
  box.addEventListener('click',e=>{const b=chip(e),was=held&&e.detail>0;held=false;stop();if(!b||ripping||was)return;const k=b.dataset.f;if(k==='all')fateSel.clear();else fateSel.has(k)?fateSel.delete(k):fateSel.add(k);done()})}
-$('#pack').addEventListener('click',ripPack);$('#again').addEventListener('click',()=>{resetPack();setTimeout(ripPack,reduce?0:650)});
-$('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;calSel=b.dataset.day;renderCal();$(`#cal [data-day="${calSel}"]`)?.focus({preventScroll:true})});
+$('#again').addEventListener('click',()=>{resetPack();setTimeout(PACK.open,reduce?0:500)});
+$('#cal').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;calSel=b.dataset.day;calPicked=true;renderCal();UI.focus($(`#cal [data-day="${calSel}"]`))});
 $('#calday').addEventListener('click',e=>{const b=e.target.closest('[data-g]');if(!b)return;showGame(+b.dataset.g);$('#story').scrollIntoView({behavior:reduce?'auto':'smooth',block:'center'})});
 $('#avx').addEventListener('click',closeArt);$('#avprev').addEventListener('click',()=>stepArt(-1));$('#avnext').addEventListener('click',()=>stepArt(1));
 {let x0=null,y0=0;const v=$('#avs');v.addEventListener('touchstart',e=>{x0=e.touches.length===1?e.touches[0].clientX:null;y0=e.touches[0].clientY},{passive:true});

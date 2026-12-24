@@ -20,14 +20,14 @@
     <span>Chuddy's Chamber</span>
   </button>
   <div class="links">
-    <a href="#vault">Decks</a><a href="#battles">Games</a><a href="#fate">Picker</a>
+    <a href="#vault">Decks</a><a href="#battles">Game Logs</a><a href="#fate">Deck Picker</a>
   </div>
 </div></nav>
 
 <header class="hero" id="top">
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="wrap">
-    <div class="hhead"><h1 id="heroTitle"><small>Welcome back, Chuddy, to your</small> Commander Vault</h1></div>
+    <div class="hhead"><h1 id="heroTitle">Chuddy's Chamber</h1></div>
     <div class="hstage">
       <div class="mcirc" aria-hidden="true">
         <svg viewBox="-500 -170 1000 340" preserveAspectRatio="none"><g fill="none" stroke="#cdbcff"><ellipse rx="488" ry="160" stroke-opacity=".5" stroke-width="1.6"/><ellipse rx="470" ry="153" stroke-opacity=".25"/><ellipse rx="372" ry="121" stroke-opacity=".3" stroke-dasharray="2 9" stroke-width="3" stroke-linecap="round"/><ellipse rx="190" ry="62" stroke-opacity=".35"/><path stroke-opacity=".3" d="M0-157 281 127-455-48H455L-281 127Z"/><path stroke-opacity=".18" d="M0-157 455-48 281 127H-281L-455-48Z"/></g></svg>
@@ -36,12 +36,12 @@
       </div>
       <div class="hdecks" id="heroDecks"></div>
     </div>
-    <div class="hstats"><span id="heroStats"></span><span class="sync" id="sync"><i></i><span></span></span></div>
+    <div class="hstats"><span id="heroStats"></span><span class="sync" id="sync"><span></span></span></div>
   </div>
 </header>
 
 <section class="sec vault" id="vault"><div class="wrap">
-  <div class="sec-h"><div><h2>The Vault</h2><p id="vaultSub">Sorted by most recently played. Click a deck for its stats and game log.</p></div></div>
+  <div class="sec-h"><div><h2>Decks</h2><p id="vaultSub">Click a deck for its stats and game log.</p></div></div>
   <div class="tools">
     <input id="q" type="search" placeholder="Search decks" aria-label="Search decks">
     <select id="sort" aria-label="Sort decks"><option value="recent">Recently played</option><option value="played">Most played</option><option value="wins">Most wins</option><option value="rate">Best win rate</option><option value="name">A to Z</option></select>
@@ -52,12 +52,12 @@
 </div></section>
 
 <section class="sec battles" id="battles"><div class="wrap">
-  <div class="sec-h"><div><h2 id="battleTitle">Game Logs</h2><p>Every logged game in order. Filled orbs are wins. Click one for details.</p></div></div>
+  <div class="sec-h"><div><h2 id="battleTitle">Game Logs</h2><p>Every logged game in order. Click one for details.</p></div></div>
   <div class="tl" id="tl" role="group" aria-label="Games in order"></div>
-  <div class="tlkey"><span>● Filled: win</span><span>○ Ring: loss</span><span>Color: the deck's main color</span></div>
+  <div class="tlkey"><span>● Filled: 1st place</span><span>○ Ring: 2nd to 4th</span><span>Color: the deck's main color</span></div>
   <div class="story" id="story" aria-live="polite"></div>
   <div class="panel calp"><div><h3>Calendar</h3><div class="cal" id="cal"></div>
-    <div class="lgd"><span>Games per day</span><span><b class="dc l1"></b>1</span><span><b class="dc l2"></b>2</span><span><b class="dc l3"></b>3</span><span><b class="dc l4"></b>4+</span><span><span class="dots"><i class="w"></i></span>win</span><span><span class="dots"><i></i></span>loss</span></div></div>
+    <div class="lgd"><span>Games per day</span><span><b class="dc l1"></b>1</span><span><b class="dc l2"></b>2</span><span><b class="dc l3"></b>3</span><span><b class="dc l4"></b>4+</span><span><span class="dots"><i class="w"></i></span>1st place</span><span><span class="dots"><i></i></span>2nd to 4th</span></div></div>
     <div class="calday" id="calday" aria-live="polite"></div></div>
   <div class="cols">
     <div class="panel"><h3>Deck leaderboard</h3><div class="lb" id="lb"></div></div>
@@ -70,24 +70,21 @@
 
 <section class="sec fate" id="fate"><div class="wrap">
   <h2>Deck Picker</h2>
-  <p style="color:var(--mute);max-width:80ch;margin:12px auto 0">Choose one or more groups, then open the pack. One of the commanders inside is your deck. Hold a group to choose only that one.</p>
+  <p style="color:var(--mute);max-width:80ch;margin:12px auto 0">Choose one or more groups, then rip the pack open. The commander inside is your deck. Hold a group to choose only that one.</p>
   <div class="chips" id="fateChips"></div>
   <div class="stage" id="stage">
     <div class="rcard" id="rdeck"></div>
     <div class="fan" id="fan" aria-hidden="true"></div>
-    <button class="pack" id="pack" aria-label="Open the pack to draw a random deck">
-      <span class="tear"></span>
-      <span class="pbody"><span class="pem"><svg viewBox="-60 -60 120 120" aria-hidden="true"><g fill="none" stroke="currentColor"><circle r="56" stroke-width="1.6"/><circle r="51" stroke-width=".7" opacity=".6"/><circle r="22" stroke-width="1"/><path stroke-width="1" d="M0-51 30 41.3-48.5-15.8H48.5L-30 41.3Z"/></g></svg><i class="ms ms-w"></i><i class="ms ms-u"></i><i class="ms ms-b"></i><i class="ms ms-r"></i><i class="ms ms-g"></i></span>
-        <b>Commander<br>Vault</b><small id="poolLbl"></small></span>
-    </button>
+    <canvas class="packc" id="packc" aria-hidden="true"></canvas>
+    <button class="pack" id="pack" aria-label="Open the pack to draw a random deck"></button>
   </div>
-  <div class="pres" id="pres">Click the pack to open it</div>
+  <div class="pres" id="pres">Click the pack, or drag across the top to rip it</div>
   <div class="pacts" id="pacts" hidden><button class="btn gold" id="openPick">Open deck</button><button class="btn" id="again">Draw again</button></div>
 </div></section>
 
 <footer><div class="wrap">
   <p>Made with <span class="heart">♥</span> for Chuddy by someone who's lost to these decks.</p>
-  <p>Deck art and colors from <a href="https://archidekt.com/folders/1533223">your Archidekt folder</a>. Magic: The Gathering is © Wizards of the Coast; this is a fan-made gift.</p>
+  <p>Deck art and colors from <a href="https://archidekt.com/folders/1533223">Chuddy's Archidekt folder</a>. Magic: The Gathering is © Wizards of the Coast; this is a fan-made gift.</p>
 </div></footer>
 
 <div class="ov" id="ov" role="dialog" aria-modal="true" aria-label="Deck details"><div class="modal" id="modal"></div></div>
@@ -99,10 +96,10 @@
   <div class="avb"><div><h3 id="avt"></h3><p id="avc"></p></div><div id="avfoil"></div><div class="seg" id="avseg"><button data-v="card" aria-pressed="true">Card</button><button data-v="art" aria-pressed="false">Art</button></div></div>
 </div>
 
-<script src="js/data.js"></script>
+<script src="js/data.js"></script><script src="js/decks.js"></script>
 <script src="js/cards.js"></script>
 <script src="js/fx.js"></script>
-<script src="js/app.js"></script>
+<script src="js/pack.js"></script><script src="js/app.js"></script>
 
 </body>
 </html>

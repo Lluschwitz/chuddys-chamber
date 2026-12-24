@@ -9,13 +9,15 @@
 <header class="eh">
   <button class="ic" id="back" aria-label="Back to the site" title="Back to the site"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="dn" id="dn" aria-label="Choose a deck"><b><span id="dname">Loading</span><i></i></b><small><span id="nd">0</span> cards, <span id="nm">0</span> maybe</small></button>
-  <label class="dvz" id="szl" title="Card size"><i></i><input type="range" id="csz" min="0" step="1" aria-label="Card size"><i></i></label>
+  <button class="ic" id="szb" aria-label="Card size" title="Card size" aria-expanded="false" aria-controls="szp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="2.5" width="15" height="19" rx="2.2"/><path d="m9 15 6-6M11.3 8.8H15.2V12.7M8.8 11.3V15.2H12.7"/></svg></button>
+  <button class="ic" id="help" aria-label="How the editor works" title="How the editor works"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11.2v5.3M12 7.6h.01"/></svg></button>
   <button class="ic kb" id="keys" aria-label="Hotkeys" title="Hotkeys"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg></button>
   <button class="ic" id="log" aria-label="Changes" title="Changes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 4v4.5h4.5M12 8v4.3l3 1.8"/></svg><b id="nc"></b></button>
   <button class="btn gold" id="done">Done</button>
   <span class="sp"></span>
   <div class="sb" id="sb"><div class="fh" id="fh"><div class="fi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="q" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Search" aria-label="Search for cards"></div><button class="ic" id="fx-x" aria-label="Close search">×</button></div></div>
 </header>
+<div class="szp" id="szp" role="group" aria-label="Card size" hidden></div>
 <button class="go" id="go" aria-label="Search for cards"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
 <div class="bar2" id="bar2"><button class="cmd" id="cmd" hidden></button><div class="vopts" id="vopts"></div><div class="fresh" id="fresh"></div></div>
 <div class="work"><main id="list"><p class="hint" id="hint" hidden>Swipe a card sideways to move it between the deck and Maybe.</p><div class="side" id="s-deck" data-side="deck"></div><h2 class="mh" id="mh">Maybeboard <em></em></h2><div class="side" id="s-maybe" data-side="maybe"></div><section class="stats" id="stats" aria-label="Stats"></section></main></div>
@@ -27,6 +29,6 @@
 <div class="toast" id="toast" role="status" hidden></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 <script>window.ASSET_BASE='../'</script>
-<script src="../js/data.js"></script><script src="../js/cards.js"></script><script src="../js/fx.js"></script>
+<script src="../js/data.js"></script><script src="../js/decks.js"></script><script src="../js/cards.js"></script><script src="../js/fx.js"></script>
 <script type="module" src="editor.js"></script>
 </body></html>

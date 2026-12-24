@@ -26,6 +26,7 @@ export async function open(page, base) {
   await page.route('https://cards.scryfall.io/**', (r) => r.fulfill({ path: 'art/card/28828206.jpg', headers: { 'access-control-allow-origin': '*' } }));
   // The editor's decks change every night, so tests use one fixed copy.
   await page.route(/\/editor\/decks\//, (r) => /saved/.test(r.request().url()) ? r.fulfill({ json: {} }) : r.fulfill({ path: 'tests/fixtures/deck.json' }));
+  await page.route(/\/js\/decks\.js/, (r) => r.fulfill({ path: 'tests/fixtures/decks.js' }));
   // Fonts are fetched once and kept in node_modules/.cache, so a slow font server cannot fail a test.
   await page.route(/fonts\.(googleapis|gstatic)\.com|cdn\.jsdelivr\.net/, async (r) => {
     const f = path.join(FONT_CACHE, createHash('sha1').update(r.request().url()).digest('hex'));
@@ -60,11 +61,15 @@ export const STATES = {
   'deck-modal': async (p) => { await at(p, '#grid'); await p.locator('#grid [data-id]').first().click({ force: true }); await p.clock.runFor(1200); await p.clock.runFor(4000); },
   'art-viewer': async (p) => { await at(p, '#grid'); await p.locator('#grid [data-id]').first().click({ force: true }); await p.clock.runFor(800); await p.locator('#modal [data-art]').first().click({ force: true, position: { x: 40, y: 40 } }); await p.clock.runFor(800); },
   'editor': async (p) => { await toEditor(p); },
+  'editor-guide': async (p) => { await toEditor(p); await p.locator('#help').click(); await p.locator('.guide').waitFor(); await p.clock.runFor(600); },
+  'editor-size': async (p) => { await toEditor(p); await p.locator('#szb').click(); await p.clock.runFor(300); },
+  'editor-list': async (p) => { await toEditor(p); await p.locator('#stats').scrollIntoViewIfNeeded(); await p.locator('.crv>button:not([disabled])').nth(2).click(); await p.clock.runFor(600); },
+  'deck-pair': async (p) => { await p.evaluate(() => { document.body.insertAdjacentHTML('beforeend', '<button id="tpair" data-id="28509234"></button>'); document.querySelector('#tpair').click(); }); await p.clock.runFor(2500); },
   'editor-stats': async (p) => { await toEditor(p); await p.locator('#stats').scrollIntoViewIfNeeded(); await p.locator('.sbx').first().waitFor(); await p.evaluate(() => document.querySelector('#stats').scrollIntoView({ behavior: 'instant' })); await p.clock.runFor(1000); },
   'battles': async (p) => { await at(p, '#battles'); },
   'calendar': async (p) => { await at(p, '#cal'); },
-  'pack-closed': async (p) => { await at(p, '#fate'); },
-  'pack-opened': async (p) => { await at(p, '#fate'); await p.locator('#pack').click({ force: true }); for (let i = 0; i < 85; i++) await p.clock.runFor(100); },
+  'pack-closed': async (p) => { await at(p, '#fate'); await p.locator('#packc[data-ready]').waitFor(); await p.clock.runFor(500); },
+  'pack-opened': async (p) => { await at(p, '#fate'); await p.locator('#packc[data-ready]').waitFor(); await p.locator('#pack').click({ force: true }); for (let i = 0; i < 85; i++) await p.clock.runFor(100); },
 };
 
 // Advance JS time (fake clock) and CSS animations/transitions together.
@@ -83,7 +88,7 @@ export async function step(page, ms) {
 // Frame sequences for animations. Each yields [label, stepMs] after setup.
 export const FILMS = {
   'tap-sparks': { setup: async (p) => { const r = await p.locator('#heroDecks .dk-edge').nth(1).boundingBox(); await p.evaluate(([x, y]) => { FXL.tapFx(x, y, 'UR', null); }, [r.x + 14, r.y + 90]); }, frames: [60, 100, 120, 150, 200, 250, 300, 300] },
-  'pack-opening': { setup: async (p) => { await at(p, '#fate'); await p.locator('#pack').click({ force: true }); }, frames: [0, 300, 200, 250, 350, 500, 500, 500, 500, 500, 400, 300, 300, 300, 300, 500] },
+  'pack-opening': { setup: async (p) => { await at(p, '#fate'); await p.locator('#packc[data-ready]').waitFor(); await p.locator('#pack').click({ force: true }); }, frames: [0, 500, 350, 500, 400, 300, 200, 300, 300, 300, 300, 300, 300, 400, 400, 900, 500, 700] },
   'card-foil': { setup: async (p) => { await p.locator('#heroDecks .dk-name').first().click({ force: true }); await p.clock.runFor(600); await p.locator('#modal [data-card]').click({ force: true }); }, frames: [0, 200, 250, 250, 250, 250, 400] },
   'deck-fx': { setup: async (p) => { await at(p, '#grid'); await p.locator('#grid [data-id]').first().click({ force: true }); }, frames: [0, 150, 150, 150, 200, 300, 400] },
 };

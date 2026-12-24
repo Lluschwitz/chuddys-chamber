@@ -8,7 +8,7 @@
     "test": "playwright test",
     "test:update": "playwright test --update-snapshots",
     "decks": "node scripts/decks.mjs",
-    "check": "node --check js/app.js && node --check js/data.js && node --check js/cards.js && node --check js/fx.js"
+    "check": "node --check js/app.js && node --check js/data.js && node --check js/decks.js && node --check js/pack.js && node --check js/cards.js && node --check js/fx.js"
   },
   "devDependencies": {
     "@playwright/test": "1.57.0"

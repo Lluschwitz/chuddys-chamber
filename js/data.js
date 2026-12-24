@@ -1,7 +1,6 @@
 /* Data for Chuddy's Chamber.
    GAMES: snapshot of the game log (Google Sheet tab "Magic win Data"); replaced at runtime by live sheet data when reachable.
-   RAW: decks from Archidekt [id, name, colors, art ref, tags].
-   ART_META: deck id -> [commander card name, artist]. */
+   The decks are in js/decks.js. */
 const SHEET_ID='1PpNz6xGEqRqUHia6fKHjqpbIKP0QLk5WG4zEEM5HwMM';
 
 let GAMES=[
@@ -39,48 +38,3 @@ let GAMES=[
 ["12/17/2026","Throwing my Lands","Win",1,11,"Really good (really close game and deck worked fantasticly even while staxed down)","Deck was really resilient even without being able to play lands really. Deck didn't need commander to win and performed its backup plans really effectively"],
 ["12/17/2026","She count on my ter til I proliferate","Win",1,9,"Pretty alright (Deck had some funky stuff going on which was interesting but didn't feel like I really deserved the win)","Won due to a mistake from an opponent with a winning game state, did some funky stuff they weren't expecting"]
 ];
-
-const RAW=[
-[28828206,"Throwing my Lands","RG","w:02df18c5-07b9-4e85-9c4b-58b63fa59437","land ramp"],
-[28554959,"Spell Slinging Slasher","UR","w:b612a164-d73e-47b3-a06a-fd5429b51fa9","spells control"],
-[27780981,"You mean these Cabbages?","G","w:2fea0356-6684-4730-9eb4-0262856bc1f9","ramp big token"],
-[28771242,"She count on my ter til I proliferate","WUB","w:8d61fe60-0318-4362-8cea-7c6499b8ca70","counters"],
-[27879505,"Don't even give a gaff","W","w:86d03419-0e21-4a3f-a56b-a05fd37a5a80","life artifact"],
-[27690379,"Come along it's Looting Time!","U","w:4eec1d87-1007-44a1-a45d-0623816de681","draw control"],
-[28666377,"Copying my johns","WUG","w:397ec95c-0af5-4ed3-93a3-39dbc7a74a7b","clone blink"],
-[28326181,"Oh My God I'm Landing Everywhere","R","w:135d6b27-9168-4513-9d7d-56edae048857","land burn"],
-[28509234,"Just Thrasios Things","URG","w:78b14ae1-fc8b-43df-b6a2-e9f8edc0b8dd","ramp draw"],
-[28197244,"The ceremony","BG","w:d8df8b87-3ea1-44eb-9218-9e7e06dfd0db","big gy"],
-[28450727,"BURN!!!!","R","w:5140d5d0-15ad-45b2-8ae8-aa53b1cd8132","burn"],
-[28306730,"Wizardfall","U","w:c659c9e5-5ec6-4c7f-80b2-e1782e6c3334","wizard spells"],
-[28244107,"Artifact Shenanigans","UR","w:51187cdb-85ee-4f68-9e29-d84d296f0825","artifact"],
-[28167630,"Another Blink Control :)","WU","w:13129e63-558d-415d-87eb-616868205341","blink control"],
-[28182252,"Need for Speed","B","w:62242a80-0444-4a0e-a868-97eabcc77648","draw"],
-[27896867,"Ethical Discard Attempt 4","B","w:4063be5b-bfd9-43c5-bc39-09a40bc793bf","discard"],
-[26645255,"Mardu Blink","WBR","w:5cf4fee3-3059-4ca4-a47d-0848410b294d","blink sac"],
-[25879796,"I've got a Rottenmouth","BG","w:508b1442-bf2c-4ad6-9bcf-bd894e081ab6","gy sac"],
-[20156607,"The Shoreless Sea","U","s:blb/1f2bf6ba-cd1a-4382-9572-6dfbcf6ed0c6","control draw"],
-[25185185,"Deck for Dad","WG","s:2xm/b91dadcb-31e9-43b0-b425-c9311af3e9d7","token"],
-[25297775,"Angels ATTACK!","WR","s:pip/63d83dad-21c3-4777-84b0-3c775585b5fd","angel token"],
-[25153715,"GISAAAAAAAAAAA","B","s:cmm/44d7906e-8a89-4644-acb5-46fbe97ab39f","zombie gy"],
-[22593119,"Red Dragons","R","s:clb/9f5bb319-29b2-4a7c-82e9-f8b5e47909a1","dragon burn"],
-[25012008,"Rakdos BURN","BR","s:fin/98067c9a-d81e-4f5c-b55a-28872331fce8","burn sac"],
-[24677583,"Group Snail","WB","s:kld/49d61ddb-2662-427c-a97d-21e41b86130d","hug life"],
-[24913029,"Gruul Bigstuff (copying Snail)","RG","","big ramp"],
-[23683944,"Azorius catch up landfall","WU","s:lci/e0bcc6f3-bae4-485c-82da-56c15c97c7f8","land"],
-[22486797,"New Aristrocrats Luke Deck","B","s:sos/6168b472-0930-4db5-9920-407340b99050","sac"],
-[21883221,"Scry Simic","UG","s:ltr/a6e5c3b3-9a70-4a1c-bfb3-db27e51c4b8d","scry draw"],
-[21357454,"MonoBrown","C","s:cmm/c41554e7-2a07-4cc7-b01b-44deed08e588","artifact"],
-[19615630,"Group hug burn","WUB","s:moc/35db4bfe-78e1-46b1-a70b-728ceede94b2","hug burn"],
-[19837760,"Big green guys","G","s:bro/7ee387b7-18e4-41b7-aefe-f2b5954e3051","big ramp"],
-[19829402,"Life gain drain","WBG","s:ltc/4cf6c13b-d898-4066-b006-9a7fa896d55a","life sac"],
-[19617424,"Flicker Goons","WUB","s:ncc/9235977e-a999-4ed0-83a3-742be87b13bb","blink"],
-[19051515,"Izzet Spellslinger (X spells)","UR","s:cmm/82f949d0-41a0-4491-9057-bfb2bb20bdb3","spells x"],
-[18695723,"Blue counters","U","s:fic/9c0b1d5d-2b10-4dde-bb95-8cbf780cca97","counters pw"],
-[18761739,"Gates and Shrines","WUBRG","s:nec/9476fe67-d2d3-4835-8ba6-2a17d18cc141","gate ench land"],
-[19005230,"Goblin Aristocrat","BR","s:lci/2cfd2cf8-95e4-4df5-a803-66e7c4eb065a","goblin sac gy"],
-[18851987,"Stax Superfriends","WU","s:2x2/f43748ea-1d65-4ee8-9c66-221412a284c0","pw stax"],
-[18732399,"Aristocrat Pull from graveyard","WBG","s:cmr/afa3b31a-b52a-43c0-9084-e0535e1bd871","sac gy"]
-];
-
-const ART_META={"20156607":["Eluge, the Shoreless Sea","Chase Stone"],"25185185":["Rhys the Redeemed","Steve Prescott"],"25297775":["Craig Boone, Novac Guard","Pierre Raveneau"],"25153715":["Ghoulcaller Gisa","Karla Ortiz"],"22593119":["Ganax, Astral Hunter","Aaron Miller"],"25012008":["Kuja, Genome Sorcerer","Joshua Raphael"],"24677583":["Kambal, Consul of Allocation","Vincent Proce"],"24913029":["Radha, Heir to Keld","Jim Murray"],"23683944":["Abuelo, Ancestral Echo","Cabrol"],"22486797":["Arnyn, Deathbloom Botanist","Anna Steinbauer"],"21883221":["Galadriel of Lothlórien","Magali Villeneuve"],"21357454":["Kozilek, the Great Distortion","Aleksi Briclot"],"19615630":["Elenda and Azor","Randy Vargas"],"19837760":["Gwenna, Eyes of Gaea","Steve Prescott"],"19829402":["Bilbo, Birthday Celebrant","Billy Christian"],"19617424":["Tivit, Seller of Secrets","Chris Rahn"],"19051515":["Mizzix of the Izmagnus","Cliff Childs"],"18695723":["Lulu, Stern Guardian","Arou"],"18761739":["Go-Shintai of Life's Origin","Alexander Mokhov"],"19005230":["Zoyowa Lava-Tongue","Richard Luong"],"18851987":["Grand Arbiter Augustin IV","Zoltan Boros & Gabor Szikszai"],"18732399":["Colfenor, the Last Yew","Filip Burburan"],"28828206":["Borborygmos Enraged","Aleksi Briclot"],"28554959":["Baral and Kari Zev","Magali Villeneuve"],"27780981":["The Cabbage Merchant","Patrick Gañas"],"28771242":["Noctis, Prince of Lucis","Kato Ayaka"],"27879505":["The Gaffer","Tomas Duchek"],"27690379":["Minn, Wily Illusionist","Dmitry Burmak"],"28666377":["Katara, the Fearless","Toni Infante"],"28326181":["Zell Dincht","Kevin Sidharta"],"28509234":["Thrasios, Triton Hero","Caroline Gariba"],"28197244":["Honest Rutstein","Javier Charro"],"28450727":["Ojer Axonil, Deepest Might","Clint Lockwood & Viko Menezes"],"28306730":["Gandalf, Shadow's Foe","Alexander Mokhov"],"28244107":["Malcolm, Keen-Eyed Navigator","Eric Deschamps"],"28167630":["Oji, the Exquisite Blade","Andreas Zafiratos"],"28182252":["The Speed Demon","Helge C. Balzer"],"27896867":["Tinybones, Trinket Thief","Jason Rainville"],"26645255":["Malik, Grim Manipulator","Joshua Raphael"],"25879796":["Meren of Clan Nel Toth","Mark Winters"]};

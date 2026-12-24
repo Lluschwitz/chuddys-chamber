@@ -1,6 +1,7 @@
 /* Deck editor. Archidekt stays the home of every deck: load it, change it, copy it back.
    Letters always search. Every other key acts on the card under the mouse, or on the selected cards. */
 import {fromScryfall,toText,parseText} from './data.js';
+import {guide} from './guide.js';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],{esc,shot,reduce,foil}=UI;
 const wide=matchMedia('(min-width:900px)'),hover=matchMedia('(hover:hover)').matches;
 const mana=s=>(s||'').replace(/\{([^}]+)\}/g,(_,x)=>{const k=x.replace('/','').toLowerCase();return `<i class="ms ms-${{t:'tap',q:'untap'}[k]||k} ms-cost"></i>`});
@@ -101,33 +102,55 @@ const ways=(n,k)=>{if(k<0||k>n)return 0;let r=1;for(let i=1;i<=k;i++)r=r*(n-k+i)
 const atLeast=(N,K,n,m)=>{n=Math.min(n,N);let p=0;for(let i=0;i<m;i++)p+=ways(K,i)*ways(N-K,n-i)/ways(N,n);return Math.max(0,1-p)};
 const manaI=c=>`<i class="ms ms-${c.toLowerCase()} ms-cost"></i>`;
 function drawStats(){if(!deck)return;stale=false;lists=[];const d=cards.filter(inDeck),lib=d.filter(c=>!lead(c)),N=total(lib),land=c=>c.type==='Land',sp=d.filter(c=>!land(c)),nl=total(lib.filter(land)),id=identity();
-  const link=(t,l)=>`data-list="${lists.push([t,l])-1}" title="Show these cards"`,avg=l=>total(l)?(l.reduce((n,c)=>n+c.mv*c.qty,0)/total(l)).toFixed(2):'0',money=n=>'$'+n.toLocaleString('en-US',{maximumFractionDigits:n<100?2:0,minimumFractionDigits:n<100?2:0});
-  const bk=['0','1','2','3','4','5','6','7+'].map(b=>{const l=sp.filter(c=>mvk(c)===b);return [b,l,total(l.filter(c=>c.type==='Creature')),total(l)]}),bt=Math.max(1,...bk.map(b=>b[3]));
-  const curve=`<div class="crv">${bk.map(([b,l,cr,n])=>`<button ${link('Mana cost '+b,l)}${n?'':' disabled'} aria-label="Mana cost ${b}: ${n} cards, ${cr} creatures"><b>${n}</b><span class="cbar" style="height:${(n/bt*138).toFixed(1)}px"><i class="ot" style="flex:${n-cr}"></i><i class="cr" style="flex:${cr}"></i></span><em>${b}</em></button>`).join('')}</div><p class="lg"><i class="cr"></i>Creatures<i class="ot"></i>Everything else</p>`;
+  const link=(t,l,tip='Show these cards')=>`data-list="${lists.push([t,l])-1}" title="${tip}"`,avg=l=>total(l)?(l.reduce((n,c)=>n+c.mv*c.qty,0)/total(l)).toFixed(2):'0',money=n=>'$'+n.toLocaleString('en-US',{maximumFractionDigits:n<100?2:0,minimumFractionDigits:n<100?2:0});
+  /* Every type keeps its own color in all graphs. Muted, with light and dark taking turns in the order
+     they are stacked, so neighbors stay apart for color-blind readers too. */
+  const KIND=[['Creature','#5f82bb'],['Instant','#c99a80'],['Sorcery','#357673'],['Artifact','#bfa970'],['Enchantment','#95597e'],['Planeswalker','#8db07f'],['Battle','#7466ae'],['Other','#8d84b5']],kc=Object.fromEntries(KIND),kinds=KIND.filter(([k])=>sp.some(c=>c.type===k)),many=(k,n)=>`${n} ${(n===1?k:title('type',k)).toLowerCase()}`;
+  const bk=['0','1','2','3','4','5','6','7+'].map(b=>{const l=sp.filter(c=>mvk(c)===b);return [b,l,kinds.map(([k,h])=>[k,h,total(l.filter(c=>c.type===k))]).filter(x=>x[2]),total(l)]}),bt=Math.max(1,...bk.map(b=>b[3]));
+  /* Heights and gaps are whole screen pixels, so every gap is equally wide at any zoom. */
+  const dp=devicePixelRatio||1,gp=Math.round(2*dp)/dp,un=Math.floor(138/bt*dp)/dp;
+  const curve=`<div class="crv">${bk.map(([b,l,ks,n])=>{const t=ks.map(x=>many(x[0],x[2])).join(', ');return `<button ${link('Mana cost '+b,l,t)}${n?'':' disabled'} aria-label="Mana cost ${b}: ${t||'no cards'}"><b>${n}</b><span class="cbar pcs">${[...ks].reverse().map(([,h,m],i)=>`<i style="height:${(m*un-(i?gp:0)).toFixed(3)}px;margin-top:${i?gp:0}px;background:${h}"></i>`).join('')}</span><em>${b}</em></button>`}).join('')}</div><div class="lgk">${kinds.map(([k,h])=>{const l=sp.filter(c=>c.type===k);return `<button ${link(title('type',k),l)}><i style="background:${h}"></i>${title('type',k)} <b>${total(l)}</b></button>`}).join('')}</div>`;
   /* Color: symbols in mana costs, next to what makes each color. Lands that search count as what they can find. */
   const TYL={W:'Plains',U:'Island',B:'Swamp',R:'Mountain',G:'Forest'},makes=c=>c.makes||(land(c)?/basic land card/i.test(c.text)?id:Object.keys(TYL).filter(k=>c.text.includes(TYL[k])).join(''):''),pip={};for(const c of d)for(const m of c.cost.matchAll(/\{([^}]+)\}/g))for(const x of m[1])if('WUBRGC'.includes(x))pip[x]=(pip[x]||0)+c.qty;
-  const isC=x=>x==='C'?c=>!c.colors:c=>c.colors.includes(x),by=Object.fromEntries([...'WUBRGC'].map(x=>[x,sp.filter(isC(x))])),cl=[...'WUBRGC'].filter(x=>x==='C'||by[x].length||id.includes(x)),sum=cl.reduce((n,x)=>n+total(by[x]),0)||1,live=cl.filter(x=>by[x].length);let off=0;const R=42,CIR=2*Math.PI*R,gap=live.length>1?3:0,nm=x=>COLN[x]||'Colorless';
-  const pie=`<svg class="pie" viewBox="0 0 110 110" role="img" aria-label="${live.map(x=>nm(x)+' '+total(by[x])).join(', ')}">${live.map(x=>{const f=total(by[x])/sum*CIR,o=`<circle cx="55" cy="55" r="${R}" fill="none" stroke="${UI.MC[x]}" stroke-width="19" stroke-dasharray="${Math.max(1,f-gap)} ${CIR}" stroke-dashoffset="${-off}" transform="rotate(-90 55 55)"/>`;off+=f;return o}).join('')}</svg>`;
+  const isC=x=>x==='C'?c=>!c.colors:c=>c.colors.includes(x),by=Object.fromEntries([...'WUBRGC'].map(x=>[x,sp.filter(isC(x))])),cl=[...'WUBRGC'].filter(x=>x==='C'||by[x].length||id.includes(x)),sum=cl.reduce((n,x)=>n+total(by[x]),0)||1,live=cl.filter(x=>by[x].length);const nm=x=>COLN[x]||'Colorless';
+  /* Slices with straight, parallel edges, so the gap is as wide at the inside as at the outside. */
+  let off=-Math.PI/2;const RO=52,RI=32,G=1.6,pt=(r,a)=>`${(55+r*Math.cos(a)).toFixed(3)} ${(55+r*Math.sin(a)).toFixed(3)}`,slice=(a,b)=>{const o=Math.asin(G/RO),i=Math.asin(G/RI),mid=(a+b)/2,a1=Math.min(a+o,mid-.004),b1=Math.max(b-o,mid+.004),a2=Math.min(a+i,mid),b2=Math.max(b-i,mid),big=(x,y)=>y-x>Math.PI?1:0;return `M${pt(RO,a1)}A${RO} ${RO} 0 ${big(a1,b1)} 1 ${pt(RO,b1)}L${pt(RI,b2)}A${RI} ${RI} 0 ${big(a2,b2)} 0 ${pt(RI,a2)}Z`},whole=`M55 ${55-RO}A${RO} ${RO} 0 1 1 54.99 ${55-RO}ZM55 ${55-RI}A${RI} ${RI} 0 1 0 55.01 ${55-RI}Z`;
+  const pie=`<svg class="pie" viewBox="0 0 110 110" role="group" aria-label="Cards by color">${live.map(x=>{const n=total(by[x]),f=n/sum*2*Math.PI,p=live.length>1?slice(off,off+f):whole,t=`${nm(x)}: ${n} card${n===1?'':'s'}`;off+=f;return `<path d="${p}" fill="${UI.MC[x]}" fill-rule="evenodd" role="button" tabindex="0" aria-label="${t}" ${link(nm(x)+' cards',by[x])}><title>${t}. Show these cards</title></path>`}).join('')}</svg>`;
   const has=x=>c=>makes(c).includes(x),td=(t,l,v)=>`<td><button ${link(t,l)}>${v}</button></td>`,colr=`<div class="cpie">${pie}<table><thead><tr><th></th><th>Cards</th><th>Mana symbols</th><th>Lands</th><th>Other sources</th></tr></thead><tbody>${cl.map(x=>{const b=d.filter(c=>land(c)&&has(x)(c)),o=sp.filter(has(x)),l=nm(x).toLowerCase();return `<tr><th><span class="sq" style="background:${UI.MC[x]}"></span>${manaI(x)}</th>${td(nm(x)+' cards',by[x],total(by[x]))}${td('Cards with '+l+' mana symbols',d.filter(c=>c.cost.includes(x)),pip[x]||0)}${td('Lands that make '+l+' mana',b,total(b))}${td('Other cards that make '+l+' mana',o,total(o))}</tr>`}).join('')}</tbody></table></div>`;
-  const bars=(rows,pic)=>{const m=Math.max(1,...rows.map(r=>r[2]));return `<div class="hbs">${rows.map(([t,l,n,x])=>`<button ${link(t,l)}>${pic?`<img loading="lazy" alt="" src="${shot(l[0])}">`:''}<span>${esc(t)}</span><i><i style="width:${n/m*100}%"></i></i><b>${x??n}</b></button>`).join('')}</div>`};
-  const types=groups(d,'type').map(([k,l])=>[title('type',k),l,total(l)]).sort((a,b)=>b[2]-a[2]),rar=groups(d,'rarity').map(([k,l])=>[title('rarity',k),l,total(l)]);
+  const bars=(rows,pic)=>{const m=Math.max(1,...rows.map(r=>r[2]));return `<div class="hbs">${rows.map(([t,l,n,x,h])=>`<button ${link(t,l)}>${pic?`<img loading="lazy" alt="" src="${shot(l[0])}">`:''}<span>${esc(t)}</span><i><i style="width:${n/m*100}%${h?`;background:${h}`:''}"></i></i><b>${x??n}</b></button>`).join('')}</div>`};
+  const types=groups(d,'type').map(([k,l])=>[title('type',k),l,total(l),undefined,kc[k]||'#8d84b5']).sort((a,b)=>b[2]-a[2]),rar=groups(d,'rarity').map(([k,l])=>[title('rarity',k),l,total(l)]);
   const hand=Array.from({length:8},(_,k)=>N>=7?ways(nl,k)*ways(N-nl,7-k)/ways(N,7):0),hm=Math.max(...hand,.01),ln=hand.slice(2,5).reduce((a,b)=>a+b,0);
   const open=`<div class="crv hand">${hand.map((p,k)=>`<div><b>${pct(p)}</b><span class="cbar" style="height:${(p/hm*138).toFixed(1)}px"><i class="${k>1&&k<5?'cr':'ot'}" style="flex:1"></i></span><em>${k}</em></div>`).join('')}</div><p class="lg"><i class="cr"></i>2 to 4 lands: ${pct(ln)}</p>`;
+  /* Chance of having seen at least as many lands as the turn number: one land drop every turn. */
+  const drops=[1,2,3,4,5,6,7,8].map(t=>N>=7+t?atLeast(N,nl,7+t,t):0),line=`<div class="ldr"><svg viewBox="0 0 800 100" preserveAspectRatio="none" aria-hidden="true"><path d="M50 100 ${drops.map((p,i)=>`L${50+i*100} ${(100-p*100).toFixed(1)}`).join(' ')} L750 100Z"/><polyline points="${drops.map((p,i)=>`${50+i*100},${(100-p*100).toFixed(1)}`).join(' ')}"/></svg>${drops.map((p,i)=>`<div><span style="bottom:${(p*100).toFixed(1)}%"><b>${pct(p)}</b><i></i></span></div>`).join('')}</div><div class="ldt">${drops.map((_,i)=>`<em>${i+1}</em>`).join('')}</div><p class="lg">Turn</p>`;
+  /* Keywords a card has itself: a line of its text that is only keywords. Actions count wherever they appear. */
+  const KW='Flying,First strike,Double strike,Deathtouch,Lifelink,Trample,Haste,Vigilance,Menace,Reach,Defender,Hexproof,Indestructible,Shroud,Flash,Fear,Intimidate,Ward,Protection,Prowess,Exalted,Infect,Toxic,Annihilator,Undying,Changeling,Convoke,Delve,Cycling,Kicker,Crew,Ninjutsu,Evolve,Unearth,Escape,Foretell,Morph,Improvise,Riot,Mutate,Disturb,Embalm,Eternalize,Backup,Blitz,Casualty,Offspring,Plot'.split(','),ACTW='Landfall,Proliferate,Surveil,Investigate,Explore,Goad,Amass,Discover,Constellation,Magecraft,Exploit,Fabricate,Mentor,Raid,Incubate'.split(','),ic=k=>k.toLowerCase().replace(/ /g,'-');
+  const plain=c=>c.text.replace(/\([^)]*\)/g,''),own=new Map(d.map(c=>[c,plain(c).split('\n').flatMap(l=>l.split(/[,;]\s*/)).map(x=>x.trim())])),words=[...KW.map(k=>{const r=new RegExp('^'+(k==='Cycling'?'\\w*cycling':k)+'( [{\\d].*| from .*|—.*)?$','i');return [k,d.filter(c=>own.get(c).some(x=>r.test(x)))]}),...ACTW.map(k=>[k,d.filter(c=>new RegExp('\\b'+k+'s?\\b','i').test(plain(c)))])].filter(x=>x[1].length).sort((a,b)=>total(b[1])-total(a[1])||a[0].localeCompare(b[0])).slice(0,12);
+  const kws=words.length?`<div class="kws">${words.map(([k,l])=>`<button ${link(k,l)}><i class="ms ms-ability-${ic(k)}"></i><b>${total(l)}</b><span>${k}</span></button>`).join('')}</div>`:'<p class="tl2">No keywords in this deck.</p>';
+  const tally=f=>{const m=new Map();for(const c of d)for(const k of f(c))m.get(k)?.push(c)||m.set(k,[c]);return [...m].sort((a,b)=>total(b[1])-total(a[1])||a[0].localeCompare(b[0]))};
+  const subs=tally(c=>{const t=c.tline.split('//')[0];return /Creature/.test(t)?new Set((t.split('—')[1]||'').trim().split(/ +/).filter(Boolean)):[]}).slice(0,6).map(([k,l])=>[k,l,total(l)]);
+  /* Artists: different cards, not copies, so basic lands do not decide it. */
+  const art=tally(c=>c.artist?[c.artist]:[]).map(([k,l])=>[k,[...new Map(l.map(c=>[c.name,c])).values()]]).sort((a,b)=>b[1].length-a[1].length).slice(0,4),arts=`<div class="arts">${art.map(([k,l])=>`<button ${link('Art by '+esc(k),l)}><span class="as">${l.slice(0,4).map(c=>`<img loading="lazy" decoding="async" alt="" src="${shot(c,'art_crop')}">`).join('')}</span><span class="an"><b>${esc(k)}</b>${l.length} card${l.length===1?'':'s'}</span></button>`).join('')}</div>`;
   const ct=new Map();for(const c of lib)for(const n of new Set(c.cats.filter(n=>!isOut(n)&&n!=='Commander')))ct.get(n)?.push(c)||ct.set(n,[c]);
   oddsOf={N,rows:[...ct].sort((a,b)=>total(b[1])-total(a[1])).map(([n,l])=>[nice(n),l,total(l),link(nice(n),l)])};
   const dear=[...d].sort((a,b)=>b.price-a.price).slice(0,6).filter(c=>c.price);
   const box=(cls,t,h,n='')=>`<div class="sbx ${cls}"><h3>${t}</h3>${n?`<p class="tl2">${n}</p>`:''}${h}</div>`;
   $('#stats').innerHTML=`<h2 class="mh">Stats</h2><div class="tls">${[[avg(sp),'average mana cost, without lands'],[total(d.filter(land)),'lands',d.filter(land),'Lands'],[total(sp.filter(makes)),'other cards that make mana',sp.filter(makes),'Other cards that make mana'],[money(d.reduce((n,c)=>n+c.price*c.qty,0)),'total price']].map(([v,t,l,h])=>l?`<button ${link(h,l)}><b>${v}</b><span>${t}</span></button>`:`<div><b>${v}</b><span>${t}</span></div>`).join('')}</div>
-   <div class="sgr">${box('w2','Mana curve',curve)}${box('w2','Colors',colr,'Lands are not in the pie. A card with two colors counts once for each.')}${box('','Types',bars(types))}${box('','Rarity',bars(rar))}${box('w2','Lands in your opening hand',open)}<div class="sbx w3" id="odds"></div>${box('','Highest prices',bars(dear.map(c=>[c.name,[c],c.price,money(c.price)]),true).replace('hbs','hbs pr'))}</div>`;drawOdds()}
-/* Two choices, one bar for each category: how many he wants, and by which turn. */
-function drawOdds(){const {N,rows}=oddsOf,B=$('#odds'),seen=7+odd.t,seg=(k,l)=>`<div class="os">${l.map(([v,n])=>`<button data-odd="${k}:${v}">${n}</button>`).join('')}</div>`;
-  if(!B.firstChild)B.innerHTML=`<h3>Chance to have drawn a category</h3><div class="oq"><div class="vo"><span>At least</span>${seg('m',[[1,'1 card'],[2,'2 cards'],[3,'3 cards']])}</div><div class="vo"><span>By</span>${seg('t',[[0,'Opening hand'],...[1,2,3,4,5,6,8,10].map(n=>[n,'Turn '+n])])}</div></div><p class="tl2"></p><div class="obs">${rows.map(([n,,k,ln])=>`<button ${ln}><span>${esc(n)}<small>${k} card${k===1?'':'s'}</small></span><i><i></i></i><b></b></button>`).join('')}</div>`;
-  for(const b of B.querySelectorAll('[data-odd]')){const [k,v]=b.dataset.odd.split(':');b.setAttribute('aria-pressed',odd[k]===+v)}
-  for(const b of B.querySelectorAll('.os [aria-pressed=true]')){const o=b.parentNode,l=b.offsetLeft-o.offsetLeft;if(l<o.scrollLeft||l+b.offsetWidth>o.scrollLeft+o.clientWidth-26)o.scrollLeft=l-o.clientWidth/2+b.offsetWidth/2}
-  B.querySelector('.tl2').textContent=`${odd.t?`By turn ${odd.t}`:'In your opening hand'} you have seen ${seen} cards.`;
-  [...B.querySelectorAll('.obs>button')].forEach((b,i)=>{const p=N>=seen?atLeast(N,rows[i][2],seen,odd.m):0;b.querySelector('i i').style.transform=`scaleX(${p.toFixed(4)})`;b.querySelector('b').textContent=pct(p)})}
-$('#stats').addEventListener('click',e=>{const b=e.target.closest('[data-odd]');if(!b)return;const [k,v]=b.dataset.odd.split(':');odd[k]=+v;drawOdds()});
-$('#stats').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const [t,l]=lists[b.dataset.list];if(!l.length)return;if(l.length===1)return openCard(l[0],[l[0].k]);menu(()=>{const z=sorted(l.map(c=>get(c.k)).filter(c=>c&&inDeck(c)));sheet(`<h2>${esc(t)} <em>${total(z)}</em></h2><div class="lsg">${z.map(c=>`<button data-see="${c.k}" aria-label="${esc(c.name)}"><img loading="lazy" alt="" src="${shot(c)}">${c.qty>1?`<b>×${c.qty}</b>`:''}</button>`).join('')}</div>`,'wide')})});
+   <div class="sgr">${box('w2','Mana curve',curve)}${box('w2','Colors',colr,'Lands are not in the pie. A card with two colors counts once for each.')}${box('','Types',bars(types))}${box('','Rarity',bars(rar))}${box('w2','Lands in your opening hand',open)}<div class="sbx w4" id="odds"></div>${box('w2','Enough lands for each turn',line,'Chance to have drawn 1 land by turn 1, 2 by turn 2, and so on.')}${box('w2','Keywords',kws)}${box('w2','Most art by',arts)}${subs.length?box('','Creature types',bars(subs)):''}${box('','Highest prices',bars(dear.map(c=>[c.name,[c],c.price,money(c.price)]),true).replace('hbs','hbs pr'))}</div>`;drawOdds()}
+/* Categories sorted into four columns by how likely he is to have drawn one. They slide to another column when the turn changes. */
+const LIKELY=[['Almost always','90% or more',.895],['Usually','60 to 89%',.595],['Sometimes','30 to 59%',.295],['Rarely','under 30%',0]];
+function drawOdds(){const {N,rows}=oddsOf,B=$('#odds'),seen=7+odd.t,stp=(k,n)=>`<span class="stp"><button data-odd="${k}:-1" aria-label="${n}: less">−</button><b></b><button data-odd="${k}:1" aria-label="${n}: more">+</button></span>`,first=!B.firstChild;
+  if(first){B.innerHTML=`<h3>Chance to have drawn each category</h3><p class="oq">${stp('m','Cards')}<span class="by">by ${stp('t','Turn')}</span></p><div class="lk">${LIKELY.map(([n,r])=>`<section><h4>${n}<small>${r}</small></h4><div></div></section>`).join('')}</div>`;
+    B._rows=rows.map(([n,,k,ln])=>{const e=el('div','lkr',`<button ${ln}><span>${esc(n)}</span><b></b><i><i></i></i></button>`);e._t=`${k} card${k===1?'':'s'} in the deck. Show these cards`;return e})}
+  const [a,b]=B.querySelectorAll('.stp'),box=B.querySelectorAll('.lk section>div'),was=first||reduce?null:B._rows.map(e=>e.getBoundingClientRect());a.children[1].textContent=`${odd.m} or more`;b.children[1].textContent=odd.t?`turn ${odd.t}`:'your opening hand';a.children[0].disabled=odd.m<2;a.children[2].disabled=odd.m>4;b.children[0].disabled=odd.t<1;b.children[2].disabled=odd.t>9;
+  const list=B._rows.map((e,i)=>({e,p:N>=seen?atLeast(N,rows[i][2],seen,odd.m):0})),put=[[],[],[],[]];for(const x of [...list].sort((a,b)=>b.p-a.p))put[LIKELY.findIndex(l=>x.p>=l[2])].push(x.e);
+  for(const {e,p} of list){const c=e.firstChild;c.title=e._t;c.querySelector('b').textContent=pct(p);c.querySelector('i i').style.transform=`scaleX(${p.toFixed(4)})`}
+  put.forEach((l,i)=>box[i].replaceChildren(...(l.length?l:[el('p','','None')])));
+  was&&B._rows.forEach((e,i)=>{e.getAnimations().forEach(a=>a.cancel());const r=e.getBoundingClientRect(),dx=was[i].left-r.left,dy=was[i].top-r.top;if(Math.abs(dx)+Math.abs(dy)>1)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:340,easing:'cubic-bezier(.3,.7,.2,1)'})})}
+$('#stats').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('path[data-list]')){e.preventDefault();e.stopPropagation();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+{let r=devicePixelRatio;addEventListener('resize',()=>{if(r!==devicePixelRatio){r=devicePixelRatio;stale=true;if(atStats)drawStats()}})}
+$('#stats').addEventListener('click',e=>{const b=e.target.closest('[data-odd]');if(!b)return;const [k,v]=b.dataset.odd.split(':');odd[k]=Math.max(k==='m'?1:0,Math.min(k==='m'?5:10,odd[k]+ +v));drawOdds()});
+$('#stats').addEventListener('click',e=>{const b=e.target.closest('[data-list]');if(!b)return;const [t,l]=lists[b.dataset.list];if(!l.length)return;if(l.length===1)return openCard(l[0],[l[0].k]);menu(()=>{const z=l.map(c=>get(c.k)).filter(c=>c&&inDeck(c)),gs=groups(z,'type');sheet(`<h2>${esc(t)} <em>${total(z)}</em></h2>${gs.map(([k,m])=>`${gs.length>1?`<h3>${title('type',k)} <em>${total(m)}</em></h3>`:''}<div class="lsg">${sorted(m).map(c=>`<button data-see="${c.k}" aria-label="${esc(c.name)}"><img loading="lazy" alt="" src="${shot(c)}">${c.qty>1?`<b>×${c.qty}</b>`:''}</button>`).join('')}</div>`).join('')}`,'wide')})});
 
 /* ---------- LAYERS ----------
    Search, sheets and "Go through" stack up. Escape and the phone's back button close the top one. */
@@ -143,7 +166,7 @@ const views=[];let back=null;const S0=$('#sheet');
 function sheet(html,cls=''){S0.className='sheet '+cls;S0.innerHTML=`<i class="grip"></i><button class="close" data-close aria-label="${views.length>1?'Back':'Close'}">×</button>${html}`;S0.scrollTop=0;
   if(S0.hidden){back=document.activeElement;S0.hidden=$('#shade').hidden=false;document.documentElement.classList.add('lock')}S0.focus({preventScroll:true})}
 function menu(fn){if(views.length)views[views.length-1].y=S0.scrollTop;views.push({fn,y:0});cur=null;fn();openLayer('sheet',unmenu)}
-function unmenu(){views.pop();foil.release();cur=null;S0.style.transform='';const v=views[views.length-1];if(v){v.fn();S0.scrollTop=v.y;return}S0.hidden=$('#shade').hidden=true;if(wide.matches||$('#find').hidden)document.documentElement.classList.remove('lock');back?.focus?.({preventScroll:true})}
+function unmenu(){views.pop();foil.release();cur=null;S0.style.transform='';const v=views[views.length-1];if(v){v.fn();S0.scrollTop=v.y;return}S0.hidden=$('#shade').hidden=true;if(wide.matches||$('#find').hidden)document.documentElement.classList.remove('lock');UI.focus(back)}
 
 /* ---------- ONE CARD ---------- */
 let cur=null,curList=null;
@@ -174,6 +197,7 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
   if(d.say){const s=d.say;shut('sheet');return openFind(`o:"${s.replace(/"/g,'')}"`)}
   if(d.jump!==undefined){go(+d.jump,true);return logSheet()}
   if(d.see){const x=get(d.see);if(x)openCard(x,[...new Set($$('#sheet [data-see]').map(b=>b.dataset.see))].filter(get));return}
+  if('keysheet' in d)return menu(()=>keySheet());if(d.show)return point(d.show);
   if(d.bind)return listen(b);if('unbind' in d){binds={...DEF};store.set('binds',binds);draw();return keySheet()}
   if(d.load){return load(d.load)}
   if('copy' in d)return copy(b);if('over' in d){go(0);hist=hist.slice(0,1);return shut('sheet')}});
@@ -187,16 +211,28 @@ $('#shade').onclick=closeTop;
 const opt=o=>Object.entries(o).map(([k,v])=>[k,v[0]]),OPTS=[['look','View as',[['stack','Stacks'],['grid','Grid'],['list','Text']]],['by','Group by',opt(BY)],['sort','Sort',opt(SORT)]];
 function drawOpts(){const V=$('#vopts');if(!V.firstChild)V.innerHTML=OPTS.map(([k,n,l])=>`<div class="vo" role="group" aria-label="${n}"><span>${n}</span><div class="os">${l.map(([v,x])=>`<button data-set="${k}:${v}"${k==='look'?'':' title="Click to add a level. Hold to use only this."'}><sup></sup>${x}</button>`).join('')}</div></div>`).join('');
   for(const b of V.querySelectorAll('[data-set]')){const [k,v]=b.dataset.set.split(':'),i=k==='look'?-1:view[k].indexOf(v),on=k==='look'?view.look===v:i>=0;b.setAttribute('aria-pressed',on);b.firstChild.textContent=i>=0?i+1:''}
-  const z=$('#csz');z.max=szMax();z.value=Math.min(szMax(),view[szKey()]);$('#szl').classList.toggle('off',view.look==='list')}
+  drawSizes()}
+/* Card size: one button that opens a row of cards, small to large. It stays open while he tries them. */
+function drawSizes(){const P=$('#szp'),n=szMax()+1,v=Math.min(szMax(),view[szKey()]),b=$('#szb');b.disabled=view.look==='list';if(b.disabled)sizes(false);
+  if(P.children.length!==n)P.innerHTML=Array.from({length:n},(_,i)=>`<button data-size="${i}" aria-label="Card size ${i+1} of ${n}"><i style="height:${Math.round(13+i*29/(n-1))}px"></i></button>`).join('');[...P.children].forEach((x,i)=>x.setAttribute('aria-pressed',i===v))}
+function sizes(on){const P=$('#szp'),b=$('#szb');if(P.hidden===!on)return;P.hidden=!on;b.setAttribute('aria-expanded',on);if(on){const r=b.getBoundingClientRect(),w=P.offsetWidth;P.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px'}}
+$('#szb').onclick=()=>sizes($('#szp').hidden);$('#szp').addEventListener('click',e=>{const b=e.target.closest('[data-size]');if(b)resize(+b.dataset.size)});
+addEventListener('pointerdown',e=>{if(!$('#szp').hidden&&!e.target.closest('#szp,#szb'))sizes(false)},{passive:true});
 /* Click adds or removes a level, numbered in the order they were clicked. Holding keeps only that one. */
 {let tm=0,did=false;const V=$('#vopts'),off=()=>{clearTimeout(tm);V.querySelector('.hold')?.classList.remove('hold')},set=(k,v)=>{view[k]=v;keepView();draw()};
  V.addEventListener('pointerdown',e=>{did=false;const b=e.target.closest('[data-set]');if(!b||b.dataset.set.startsWith('look'))return;const [k,v]=b.dataset.set.split(':');b.classList.add('hold');tm=setTimeout(()=>{did=true;off();set(k,[v]);navigator.vibrate?.(12)},420)});
  for(const n of ['pointerup','pointercancel','pointerleave'])V.addEventListener(n,off);V.addEventListener('contextmenu',e=>e.target.closest('[data-set]')&&!hover&&e.preventDefault());
  V.addEventListener('click',e=>{const b=e.target.closest('[data-set]');if(!b)return;if(did){did=false;return}const [k,v]=b.dataset.set.split(':');set(k,k==='look'?v:view[k].includes(v)?view[k].filter(x=>x!==v):[...view[k],v])})}
 /* Keeps the card under the mouse, or the first one on screen, where it is while everything around it changes size. */
-function resize(v){v=Math.max(0,Math.min(szMax(),v));if(v===view[szKey()]||view.look==='list')return;closePile();const top=$('.eh').offsetHeight,vis=t=>{const r=t?.getBoundingClientRect();return r&&r.bottom>top+20&&r.top<innerHeight},h=hot&&tiles.get(hot),t=scrollY>0&&(vis(h)?h:onScreen().flatMap(g=>[...g.querySelectorAll('.tile')]).find(vis)),y=t&&t.getBoundingClientRect().top;
-  view[szKey()]=v;keepView();size();$('#csz').value=v;if(t)scrollBy({top:t.getBoundingClientRect().top-y,behavior:'instant'})}
-$('#csz').addEventListener('input',e=>resize(+e.target.value));
+function resize(v){v=Math.max(0,Math.min(szMax(),v));if(v===view[szKey()]||view.look==='list')return;const top=$('.eh').offsetHeight,vis=t=>{const r=t?.getBoundingClientRect();return r&&r.bottom>top+20&&r.top<innerHeight},h=hot&&tiles.get(hot),t=scrollY>0&&(vis(h)?h:onScreen().flatMap(g=>[...g.querySelectorAll('.tile')]).find(vis));
+  const parts=reduce?[]:[...$$('#list .gr'),...$$('#list .tile'),...$$('#list .gh,#list .sub h3,#mh')],from=parts.map(e=>e.classList.contains('gr')?groupBox(e):e.getBoundingClientRect()),y=t&&t.getBoundingClientRect().top;
+  glides.forEach(a=>a.cancel());glides=[];$('#list').classList.add('still');closePile();view[szKey()]=v;keepView();size();drawSizes();if(t)scrollBy({top:t.getBoundingClientRect().top-y,behavior:'instant'});
+  const to=parts.map(e=>e.getBoundingClientRect()),near=r=>r.bottom>-60&&r.top<innerHeight+60,o={duration:340,easing:'cubic-bezier(.3,.7,.2,1)'};
+  parts.forEach((e,i)=>{const a=from[i],b=to[i];if(!(near(a)||near(b))||!b.width)return;const gr=e.classList.contains('gr'),card=e.classList.contains('tile'),m=`translate(${a.left-b.left}px,${a.top-b.top}px)`+(gr?` scale(${a.width/b.width},${a.height/b.height})`:card?` scale(${a.width/b.width})`:'');glides.push(e.animate([{transform:m,transformOrigin:'0 0'},{transform:gr||card?'translate(0,0) scale(1)':'translate(0,0)',transformOrigin:'0 0'}],gr?{...o,pseudoElement:'::before'}:o))});
+  requestAnimationFrame(()=>$('#list').classList.remove('still'))}
+/* Everything slides from where it is on screen right now, so quick clicks run on smoothly. A group's panel is its ::before, which stretches without stretching the cards. */
+let glides=[];
+function groupBox(g){const r=g.getBoundingClientRect(),m=getComputedStyle(g,'::before').transform;if(m==='none')return r;const k=new DOMMatrix(m);const left=r.left+k.e,top=r.top+k.f,width=r.width*k.a,height=r.height*k.d;return {left,top,width,height,right:left+width,bottom:top+height}}
 /* What one step did, read from the cards before and after it. Cards that made the same trip share a row. */
 const spot=c=>({side:inDeck(c)?'Deck':'Maybe',sub:nice(role(c))+(c.qty>1?` ×${c.qty}`:'')});
 function step1(i){const a=new Map(hist[i-1].cards.map(c=>[c.k,c])),b=new Map(hist[i].cards.map(c=>[c.k,c])),m=new Map(),put=(c,f,t)=>{const k=JSON.stringify([f,t]);m.get(k)?.l.push(c)||m.set(k,{l:[c],f,t})};
@@ -314,10 +350,10 @@ L.addEventListener('pointerdown',e=>{held=false;clearTimeout(hold);const t=e.tar
 let pile=null,pi=-1;
 function closePile(){if(!pile)return;for(const t of pile.children)t.style.transform='';pile.closest('.gr')?.classList.remove('up');pile=null;pi=-1}
 L.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||view.look!=='stack')return;const p=e.target.closest('.pile');if(p!==pile)closePile();if(!p)return;const w=p.clientWidth,strip=w*(680/488-1.21),i=Math.max(0,Math.min(p.children.length-1,Math.floor((e.clientY-p.getBoundingClientRect().top)/strip)));
-  if(p===pile&&i===pi)return;pile=p;pi=i;p.closest('.gr').classList.add('up');[...p.children].forEach((t,j)=>t.style.transform=j>i?`translateY(${Math.round(w*1.21+5)}px)`:'');hot=p.children[i].dataset.k;if(!$('#peek').hidden)peek()},{passive:true});
+  if(p===pile&&i===pi)return;pile=p;pi=i;p.closest('.gr').classList.add('up');[...p.children].forEach((t,j)=>t.style.transform=j>i?`translateY(${Math.round(w*1.21+5)}px)`:'');hot=p.children[i].dataset.k;peek()},{passive:true});
 L.addEventListener('contextmenu',e=>{if(e.target.closest('.tile')&&(held||!hover))e.preventDefault()});
 L.addEventListener('click',e=>{const t=e.target.closest('.tile');if(!t)return;if(held){held=false;return}const k=pile?.contains(t)&&hot?hot:t.dataset.k;if(sel.size||e.ctrlKey||e.metaKey||e.shiftKey)return toggle(k);openCard(get(k))});
-L.addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&!e.target.closest('.pile')){closePile();hot=e.target.closest('.tile')?.dataset.k||null;if(!$('#peek').hidden)peek()}},{passive:true});L.addEventListener('pointerleave',()=>{hot=null;closePile()});
+L.addEventListener('pointerover',e=>{if(e.pointerType==='mouse'&&!e.target.closest('.pile')){closePile();hot=e.target.closest('.tile')?.dataset.k||null;peek()}},{passive:true});L.addEventListener('pointerleave',()=>{hot=null;closePile()});
 L.addEventListener('focusin',e=>{const t=e.target.closest('.tile');if(t?.matches(':focus-visible'))hot=t.dataset.k});
 let drag=[];L.addEventListener('dragstart',e=>{const k=(pile&&hot)||e.target.closest?.('.tile')?.dataset.k;if(!k)return;drag=sel.has(k)?[...sel]:[k];e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',get(k).name);setTimeout(()=>drag.length&&document.body.classList.add('dragging'))});
 addEventListener('dragend',()=>{drag=[];document.body.classList.remove('dragging');$$('.over').forEach(x=>x.classList.remove('over'))});
@@ -325,7 +361,11 @@ const drop=e=>{if(!drag.length)return null;const t=e.target;return t.closest?.('
 addEventListener('dragover',e=>{const s=drop(e);$$('.over').forEach(x=>x!==s&&x.classList.remove('over'));if(s){e.preventDefault();s.classList.add('over')}});addEventListener('drop',e=>{const s=drop(e);if(!s)return;e.preventDefault();s.dataset.g!==undefined?place(drag,s.dataset.side,s.dataset.g):move(drag,s.dataset.tab||s.dataset.side)});
 
 /* ---------- KEYS ---------- */
-function peek(){const c=hot&&get(hot),p=$('#peek');p.hidden=!c;if(!c)return;p.innerHTML=`<img alt="" src="${shot(c,'large')}">`;const r=tiles.get(c.k).getBoundingClientRect();p.classList.toggle('left',r.left>innerWidth/2)}
+/* While the key is down the card under the mouse is shown large. Between two cards the last one stays, so nothing flickers. */
+let peeking=false,seen=null,mx=0;
+function peek(){const c=$('#sheet').hidden&&hot&&get(hot)||seen&&known(seen),p=$('#peek');if(!peeking||!c)return;p.classList.toggle('left',mx>innerWidth/2);if(!p.hidden&&p.dataset.k===c.uid)return;p.dataset.k=c.uid;p.hidden=false;p.innerHTML=`<img alt="" src="${shot(c,'large')}" style="background-image:url(${shot(c)})">`}
+const unpeek=()=>{peeking=false;$('#peek').hidden=true};
+addEventListener('pointermove',e=>{mx=e.clientX;const t=e.target.closest?.('[data-r],[data-see]');seen=t?t.dataset.r||t.dataset.see:null;if(peeking)peek()},{passive:true});
 const ACT=[['move','Move a card between the deck and Maybe','Delete'],['more','One more copy','+'],['fewer','One fewer copy','-'],['remove','Remove a card completely','Shift+Delete'],['peek','Hold to see a card large','Space'],['open','Open a card','Enter'],['jump','Jump to the Maybeboard, stats, or back up','`'],['small','Smaller cards','['],['big','Bigger cards',']'],['search','Search','/'],['undo','Undo','Ctrl+Z'],['redo','Redo','Ctrl+Y'],['changes','See changes',''],['keys','See hotkeys','?']];
 const DEF={...Object.fromEntries(ACT.map(a=>[a[0],a[2]])),...Object.fromEntries(Array.from({length:9},(_,i)=>['cat'+(i+1),String(i+1)])),any:true};let binds={...DEF,...store.get('binds',{})};
 const show=k=>k||'';
@@ -335,27 +375,35 @@ function keySheet(msg){const kb=(id)=>`<button class="kx" data-bind="${id}" aria
   <label class="kr any"><span>Typing any letter without a hotkey starts a search</span><input type="checkbox" id="kany"${binds.any?' checked':''}></label><button class="btn" data-unbind>Reset hotkeys</button>`,'wide')}
 $('#sheet').addEventListener('change',e=>{const t=e.target;if(t.id==='kany'){binds.any=t.checked;store.set('binds',binds)}if(t.dataset.slot){const i=+t.dataset.slot;slots=slots.map((x,j)=>j===i?t.value:x===t.value?'':x);store.set('slots-'+deck.id,slots);draw();keySheet()}});
 let hear=null;const quiet=()=>{hear=null;const w=$('.kx.wait');if(w){w.classList.remove('wait');w.textContent=binds[w.dataset.bind]||'None'}};
-function listen(b){quiet();hear=b.dataset.bind;b.classList.add('wait');b.textContent='Press a key';b.focus()}
+function listen(b){quiet();hear=b.dataset.bind;b.classList.add('wait');b.textContent='Press a key'}
 $('#sheet').addEventListener('pointerdown',e=>{if(hear&&!e.target.closest('.kx.wait'))quiet()});
 const nameOf=id=>id.startsWith('cat')?'File under '+(nice(slots[id.slice(3)-1])||'category '+id.slice(3)):ACT.find(a=>a[0]===id)[1];
-addEventListener('keydown',e=>{if(!hear)return;if($('#sheet').hidden)return quiet();e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')return quiet();const c=combo(e);if(!c||c==='Tab'||c==='Shift+Tab')return;const id=hear,had=Object.keys(binds).find(k=>k!=='any'&&k!==id&&binds[k]===c);hear=null;binds[id]=c;if(had)binds[had]='';store.set('binds',binds);draw();const y=$('#sheet').scrollTop;keySheet(had?`${c} moved here. “${nameOf(had)}” has no key now.`:`${nameOf(id)}: ${c}`);$('#sheet').scrollTop=y;$(`[data-bind=${id}]`)?.focus()},true);
+addEventListener('keydown',e=>{if(!hear)return;if($('#sheet').hidden)return quiet();e.preventDefault();e.stopImmediatePropagation();if(e.key==='Escape')return quiet();const c=combo(e);if(!c||c==='Tab'||c==='Shift+Tab')return;const id=hear,had=Object.keys(binds).find(k=>k!=='any'&&k!==id&&binds[k]===c);hear=null;binds[id]=c;if(had)binds[had]='';store.set('binds',binds);draw();const y=$('#sheet').scrollTop;keySheet(had?`${c} moved here. “${nameOf(had)}” has no key now.`:`${nameOf(id)}: ${c}`);$('#sheet').scrollTop=y;UI.focus($(`[data-bind=${id}]`))},true);
 addEventListener('keydown',e=>{const typing=e.target.matches?.('input,select,textarea'),k=e.key,c=combo(e),id=c&&Object.keys(binds).find(x=>x!=='any'&&binds[x]===c);
-  if(k==='Escape'){if(sel.size&&!layers.length){sel.clear();drawSel()}else closeTop();return}
+  if(k==='Escape'){if(!$('#szp').hidden)return sizes(false);if(sel.size&&!layers.length){sel.clear();drawSel()}else closeTop();return}
   if((id==='undo'||id==='redo')&&!typing){e.preventDefault();go(at+(id==='undo'?-1:1));if(!$('#sheet').hidden){if(cur)get(cur)?drawCard(get(cur)):closeTop();else if($('.hist'))logSheet()}return}
+  if(id==='peek'&&!typing&&!e.target.closest?.('button,a')){e.preventDefault();if(!e.repeat){peeking=true;peek()}return}
   if(!$('#sheet').hidden){if(!typing&&cur&&/^Arrow(Left|Right)$/.test(k))step(k==='ArrowLeft'?-1:1);return}if(typing)return;
   const btn=e.target.closest?.('button,a');if(btn&&(k==='Enter'||k===' '))return;
   const on=sel.size?[...sel]:hot?[hot]:[],f=on[0]&&get(on[0]);
   if(id){e.preventDefault();if(id.startsWith('cat')){const n=slots[id.slice(3)-1];if(n&&f)file(on,n);return}
     if(id==='search')return openFind();if(id==='jump')return jump();if(id==='small'||id==='big')return resize(Math.min(szMax(),view[szKey()])+(id==='big'?1:-1));if(id==='changes')return menu(logSheet);if(id==='keys')return menu(()=>keySheet());if(!f)return;
-    if(id==='move')move(on,inDeck(f)?'maybe':'deck');if(id==='remove')remove(on);if(id==='more'&&on.length===1)qty(f.k,1);if(id==='fewer'&&on.length===1)qty(f.k,-1);if(id==='open')openCard(f);if(id==='peek'&&!e.repeat)peek();return}
+    if(id==='move')move(on,inDeck(f)?'maybe':'deck');if(id==='remove')remove(on);if(id==='more'&&on.length===1)qty(f.k,1);if(id==='fewer'&&on.length===1)qty(f.k,-1);if(id==='open')openCard(f);return}
   if(binds.any&&/^[a-z]$/i.test(k)&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();const i=$('#q');openFind(k);i.setSelectionRange(1,1)}});
-addEventListener('keyup',()=>$('#peek').hidden=true);addEventListener('blur',()=>$('#peek').hidden=true);
+addEventListener('keyup',unpeek);addEventListener('blur',unpeek);
+
+/* ---------- HELP ---------- */
+const guideSheet=()=>sheet(guide({cards:[...cards.filter(lead),...sorted(cards.filter(c=>inDeck(c)&&!lead(c)&&c.type!=='Land'))].slice(0,8),shot,esc,key:id=>binds[id],touch:!hover,wide:wide.matches}),'guide wide');
+/* Closes the guide and draws a frame around the real button for a moment. */
+function point(id){while(layers.length)closeTop();setTimeout(()=>{const t=$('#'+id);if(!t)return;const top=$('.eh').offsetHeight;if(!t.closest('.eh')&&getComputedStyle(t).position!=='fixed')scrollTo({top:t.getBoundingClientRect().top+scrollY-top-24,behavior:'instant'});
+  setTimeout(()=>{const r=t.getBoundingClientRect(),f=el('div','spot');f.style.cssText=`left:${r.left-6}px;top:${r.top-6}px;width:${r.width+12}px;height:${Math.min(r.height+12,innerHeight-r.top-8)}px`;document.body.append(f);const off=()=>{f.remove();removeEventListener('pointerdown',off);removeEventListener('scroll',off)};addEventListener('pointerdown',off);setTimeout(()=>addEventListener('scroll',off),100);
+   f.animate(reduce?[{opacity:1},{opacity:1}]:[{opacity:0,transform:'scale(1.12)'},{opacity:1,transform:'none',offset:.12},{opacity:.35,offset:.3},{opacity:1,offset:.45},{opacity:.35,offset:.6},{opacity:1,offset:.75},{opacity:0}],{duration:3200}).onfinish=off},120)},160)}
 
 /* ---------- WIRING ---------- */
 function jump(){const top=$('.eh').offsetHeight+8,at=[...document.querySelectorAll('.mh')].map(h=>h.getBoundingClientRect().top+scrollY-top),end=document.documentElement.scrollHeight-innerHeight,y=at.find(v=>v>scrollY+8);scrollTo({top:y===undefined||scrollY>=end-4?0:y,behavior:reduce?'instant':'smooth'})}
 $('#cmd').onclick=()=>{const l=cards.filter(lead);if(l[0])openCard(l[0],l.map(c=>c.k))};
 $('#toast').onclick=e=>{if(e.target.closest('[data-undo]')){go(at-1);if(cur&&get(cur)&&!$('#sheet').hidden)drawCard(get(cur))}};
-$('#back').onclick=leave;$('#log').onclick=()=>menu(logSheet);$('#keys').onclick=()=>menu(()=>keySheet());$('#dn').onclick=()=>menu(deckSheet);$('#done').onclick=()=>menu(doneSheet);
+$('#back').onclick=leave;$('#help').onclick=()=>menu(guideSheet);$('#log').onclick=()=>menu(logSheet);$('#keys').onclick=()=>menu(()=>keySheet());$('#dn').onclick=()=>menu(deckSheet);$('#done').onclick=()=>menu(doneSheet);
 addEventListener('beforeunload',e=>{if(!bye&&dirty())e.preventDefault()});
 async function load(id){id=String(id).replace(/\D/g,'');if(dirty()&&!confirm('Leave this deck? Changes you have not copied are lost.'))return;if(!$('#sheet').hidden)shut('sheet');$('#dname').textContent='Loading';let d=null;
   const load1=async f=>{const r=await fetch(`decks/${f}.json`,{cache:'no-cache'});if(!r.ok)throw 0;return r.json()};let when=null;try{[d,when]=await Promise.all([load1(id),load1('saved').catch(()=>({}))])}catch{}

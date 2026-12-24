@@ -14,7 +14,18 @@ const sig=c=>{const cs=[...c].map(k=>MC[k]);const a=cs[0],b=cs[1]||cs[0],d=cs[2]
   return `--sig:radial-gradient(circle at 25% 30%,${a}cc,transparent 55%),radial-gradient(circle at 80% 70%,${b}bb,transparent 55%),radial-gradient(circle at 50% 110%,${d}99,transparent 60%),#140f2b;--glow:${a}88;--rim:linear-gradient(135deg,${cs.join(',')}${cs.length<2?','+a+'55':''})`};
 const edge=c=>{const k=[...c],hi=k.map(x=>EDGE[x][0]),lo=k.map(x=>EDGE[x][1]);const g=(a,h)=>a.length>1?`linear-gradient(${h},${a.join(',')})`:`linear-gradient(${a[0]},${a[0]})`;return `--top:${g(hi,'90deg')};--side:${g(lo,'180deg')}`};
 const BASE=window.ASSET_BASE||'';
+/* A deck's commanders. The second of a pair is "{deck id}-2". */
+const leads=id=>typeof ART_META!=='undefined'&&ART_META[id+'-2']?[String(id),id+'-2']:[String(id)];
 const cardName=id=>(typeof ART_META!=='undefined'&&ART_META[id]||[''])[0]||'commander';
+
+/* ---------- FOCUS ----------
+   A clicked button lets go of the keyboard: no gold frame stays on it, and Space or Enter does not press it again.
+   With the Tab key everything still shows where you are. focus(el) is for windows that open: it only matters with Tab. */
+let keys=false;const letGo=()=>{const a=document.activeElement;if(!keys&&a&&a!==document.body&&!a.matches('input:not([type=checkbox]),select,textarea,[tabindex="-1"]'))a.blur()},focus=el=>{if(keys)el?.focus({preventScroll:true})};
+addEventListener('pointerdown',()=>keys=false,{capture:true,passive:true});
+addEventListener('keydown',e=>{if(e.key==='Tab'||e.target.matches?.('select'))keys=true},true);
+addEventListener('click',()=>{letGo();setTimeout(letGo)},true);addEventListener('pointerup',()=>setTimeout(letGo),{passive:true});
+addEventListener('change',e=>{if(!keys&&e.target.matches?.('select'))e.target.blur()});
 
 /* ---------- DATES ----------
    The one way a date is shown: a small calendar tab. The year appears only when it is not this year. */
@@ -27,6 +38,7 @@ const date=s=>{const d=s instanceof Date?s:day(s);if(isNaN(d))return esc(s);cons
 /* ---------- PLACEMENT ----------
    The one way a finish is shown. Never mention how many players there were: the sheet does not track it. */
 const ORD=['','1st','2nd','3rd','4th'];
+const placeText=n=>ORD[n]||'';
 const place=n=>ORD[n]?`<span class="pl pl-${n}">${ORD[n]}</span>`:'';
 
 /* ---------- REAL CARD ---------- */
@@ -59,11 +71,12 @@ function facts(d){const g=d.games,n=g.length;if(n<2)return '';const out=[],last=
   if(k>1)out.push(`${last?'Won':'Lost'} the last ${k}`);
   const w=g.filter(x=>x.win&&x.turns);if(w.length)out.push(`Fastest win: turn ${Math.min(...w.map(x=>x.turns))}`);else out.push(`Best finish: ${ORD[Math.min(...g.map(x=>x.place||4))]}`);
   return out.join(' · ')}
+/* The one way a game's details are shown. full also shows what he wrote in parentheses about how it felt. */
+function game(g,full){const m=/^([^(]*)(?:\(([^]*?)\)?\s*)?$/.exec(g.sat)||[],feel=(m[1]||'').trim()||(full?'':g.sat),more=full&&m[2]?m[2].trim():'';
+  return `<div class="tl-h">${date(g.date)}${place(g.place)}</div><div class="tl-m"><span>${g.turns} turns</span>${feel?`<span>${esc(feel)}</span>`:''}</div>${g.why?`<p>${esc(g.why)}</p>`:''}${more?`<p>${esc(more[0].toUpperCase()+more.slice(1))}</p>`:''}`}
 function timeline(d,{newest=true}={}){
   if(!d.games.length)return '<p class="tl-none">No games logged yet.</p>';
-  let w=0,l=0;const out=d.games.map(g=>{g.win?w++:l++;
-    return `<li class="tl-g ${g.win?'w':'l'}"><i class="tl-n" role="img" aria-label="${g.win?'Win':'Loss'}"></i><div class="tl-h">${date(g.date)}${place(g.place)}<span class="tl-r" title="Record after this game">${w}–${l}</span></div>
-     <div class="tl-m"><span>${g.turns} turns</span>${g.sat?`<span>${esc(g.sat.split('(')[0].trim()||g.sat)}</span>`:''}</div>${g.why?`<p>${esc(g.why)}</p>`:''}</li>`});
+  const out=d.games.map(g=>`<li class="tl-g ${g.win?'w':'l'}"><i class="tl-n" aria-hidden="true"></i>${game(g)}</li>`);
   if(newest)out.reverse();const f=facts(d);
   return `${f?`<p class="tl-sum">${f}</p>`:''}<ol class="tline">${out.join('')}</ol>`}
 
@@ -143,5 +156,5 @@ void main(){vec3 b=texture2D(t,v).rgb;float l=dot(b,vec3(.3,.59,.11)),mx=max(b.r
     play(el){const f=()=>{if(el.isConnected&&take(el)){sweep=1;tT=0}};const i=el.querySelector('img');i&&!i.complete?i.addEventListener('load',f,{once:true}):f()},
     hold(el){want=el;if(patOf(el)==='none')return;this.play(el);if(cur===el)held=true;else el.querySelector('img')?.addEventListener('load',()=>{if(cur===el)held=true},{once:true})},release(){want=null;drop()}}
 })();
-return {esc,date,dateText,place,shot,MC,MN,orbs,sig,reduce,card,cardName,deck,record,timeline,foil,get look(){return look},set look(v){look=v}};
+return {esc,focus,leads,date,dateText,place,placeText,game,shot,MC,MN,orbs,sig,reduce,card,cardName,deck,record,timeline,foil,get look(){return look},set look(v){look=v}};
 })();
