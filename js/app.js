@@ -42,9 +42,9 @@ function renderHero(){
   const ten=G.slice(-10);
   $('#heroStats').innerHTML=`<span><b>${n}</b> games logged</span><span class="form" role="img" aria-label="Last ${ten.length} games: ${ten.map(g=>UI.placeText(g.place)).join(', ')}">Last ${ten.length}<span>${ten.map(g=>`<i class="${g.win?'w':''}" title="${esc(UI.dateText(g.date)+', '+g.deck+', '+UI.placeText(g.place))}"></i>`).join('')}</span></span>`;
 }
-/* The title: gold letters that light up in the five colors, once, when the page opens. Only opacity moves. */
-{const h=$('#heroTitle'),t=h.textContent;h.setAttribute('aria-label',t);let i=0;const n=t.replace(/ /g,'').length;
- h.innerHTML=t.split(' ').map(w=>`<span class="hw" aria-hidden="true">${[...w].map(c=>`<span class="hl" data-l="${esc(c)}" style="--i:${i};--lc:${MC['WUBRG'[Math.min(4,Math.floor(i++/n*5))]]}">${esc(c)}</span>`).join('')}</span>`).join(' ')}
+/* The title: gold letters that glow gold one after another, once, when the page opens. Only opacity moves. */
+{const h=$('#heroTitle'),t=h.textContent;h.setAttribute('aria-label',t);let i=0;
+ h.innerHTML=t.split(' ').map(w=>`<span class="hw" aria-hidden="true">${[...w].map(c=>`<span class="hl" data-l="${esc(c)}" style="--i:${i++}">${esc(c)}</span>`).join('')}</span>`).join(' ')}
 /* The mana circle lights up in the colors of a deck only while it is being looked at. */
 const light=c=>{$('#top').dataset.lit=c},heroDeck=e=>e.target.closest?.('#heroDecks .dk');
 for(const [on,off] of [['pointerover','pointerout'],['focusin','focusout']]){
@@ -217,6 +217,22 @@ size();addEventListener('resize',()=>{clearTimeout(size.t);size.t=setTimeout(siz
 let askedTilt=false;function askTilt(){if(askedTilt)return;askedTilt=true;try{if(typeof DeviceOrientationEvent!=='undefined'&&DeviceOrientationEvent.requestPermission)DeviceOrientationEvent.requestPermission().catch(()=>{})}catch{}}
 if('IntersectionObserver' in window){
   new IntersectionObserver(es=>$('#stage').toggleAttribute('data-idle',!es[es.length-1].isIntersecting)).observe($('#stage'))}
+/* ---------- TABLE ----------
+   Name, deck and game are chosen here, then lab/table/ opens with them. Both pages read the same saved choices (cc-table-*). */
+{const get=k=>{try{return JSON.parse(localStorage.getItem('cc-table-'+k))}catch{return null}},set=(k,v)=>{try{localStorage.setItem('cc-table-'+k,JSON.stringify(v))}catch{}};
+ const names=get('names')||[],name=$('#tblName'),pick=$('#tblPick'),msg=t=>{$('#tblMsg').textContent=t};let many=get('many')||4;
+ name.value=names[0]||'';$('#tblNames').innerHTML=names.map(n=>`<option value="${esc(n)}">`).join('');
+ pick.innerHTML=DECKS.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');if(DECKS.some(d=>d.id==get('deck')))pick.value=get('deck');
+ const show=()=>{$('#tblDeck').innerHTML=UI.deck(DECKS.find(d=>d.id==pick.value),{delay:-1})},seats=()=>document.querySelectorAll('#tblMany button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===many));
+ show();seats();pick.addEventListener('change',show);
+ $('#tblMany').addEventListener('click',e=>{const b=e.target.closest('button');if(b){many=+b.dataset.n;seats()}});
+ const go=how=>{const n=name.value.trim(),code=$('#tblCode').value.trim().toUpperCase();if(!n){msg('Type a name first');return UI.focus(name)}if(how==='join'&&!/^[A-Z]{4}$/.test(code)){msg('A code is four letters');return UI.focus($('#tblCode'))}
+  set('names',[n,...names.filter(x=>x!==n)].slice(0,8));set('deck',+pick.value);set('many',many);location.href='lab/table/?'+(how==='join'?'room='+code:how)};
+ $('#tbl').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+ $('#tbl').addEventListener('submit',e=>{e.preventDefault();if(document.activeElement===$('#tblCode'))go('join')});
+ if(RELAY){$('#tblOnline').hidden=false;$('#tblSub').textContent='Play a game of Commander together, or against practice opponents.'}else document.querySelector('#tbl [data-go=practice]').classList.add('gold')
+ try{$('#tblBack').hidden=!sessionStorage.getItem('cc-table2')}catch{}
+ addEventListener('pageshow',e=>{if(e.persisted)try{$('#tblBack').hidden=!sessionStorage.getItem('cc-table2')}catch{}})}
 $('#q').addEventListener('input',renderGrid);$('#sort').addEventListener('change',renderGrid);
 $('#colorChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
   if(b.dataset.c){const c=b.dataset.c;colorSel.has(c)?colorSel.delete(c):colorSel.add(c);b.setAttribute('aria-pressed',colorSel.has(c))}

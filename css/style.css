@@ -106,7 +106,8 @@ nav.top .wrap{display:flex;align-items:center;gap:16px;height:60px}
   @media(max-width:640px){.dc{aspect-ratio:1}.dcn small{display:block;font-size:11px;line-height:1}.story{align-items:flex-start;gap:14px;padding:18px 16px;flex-wrap:wrap}.story .st{flex:1 1 100%}.story .dk{flex:0 0 150px;margin:4px auto}.lbr{grid-template-columns:38px minmax(0,7.4em) minmax(0,1fr) 2.2em;gap:10px;font-size:14px}}
 
 [hidden]{display:none!important}
-.fate{background:radial-gradient(ellipse at 50% 100%,#3b1a55,transparent 60%),var(--bg2);text-align:center}
+/* One glow, half in each of these two sections */
+.fate{background:radial-gradient(56vw 460px at 50% 100%,#3b1a55,transparent),var(--bg2);text-align:center}
 .fate .chips{justify-content:center;margin:20px 0 6px}.fate .chip{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}.fate .chip:active{transform:scale(.95);transition:transform .42s}
 /* The pack is drawn on a canvas (js/pack.js). The button on top of it is only the part you click or drag. */
 .stage{position:relative;height:500px;max-width:520px;margin:0 auto}
@@ -126,6 +127,15 @@ nav.top .wrap{display:flex;align-items:center;gap:16px;height:60px}
 .pres>b{color:var(--ink);font:700 22px/1.2 Eczar,Georgia,serif}
 .pacts{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin-top:14px}
 @media(max-width:520px){.stage{height:470px}}
+
+.table{background:radial-gradient(56vw 460px at 50% 0,#3b1a55,transparent),linear-gradient(180deg,var(--bg2),var(--bg))}
+.tbl{display:grid;grid-template-columns:240px minmax(0,600px);gap:clamp(28px,5vw,64px);justify-content:center;align-items:center}
+.tbl-f{display:grid;gap:6px;margin-bottom:16px}.tbl-f label{font-weight:600}
+.tbl input,.tbl select{min-height:46px;width:100%;font-size:16px;background:#1a1538;border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+.tbl-o{margin-top:22px;padding-top:20px;border-top:1px solid var(--line)}.tbl-o h3{margin-bottom:12px}
+.tbl-r{display:flex;flex-wrap:wrap;align-items:center;gap:12px}.tbl #tblCode{width:104px;text-align:center;text-transform:uppercase;letter-spacing:.14em;font-weight:600}.tbl #tblCode::placeholder{text-transform:none;letter-spacing:0;font-weight:400}.tbl-or{color:var(--mute)}
+.tbl-m{margin:14px 0 0;color:var(--gold)}.tbl-m:empty{display:none}#tblBack{margin-top:18px}#tblBack[hidden]{display:none}
+@media(max-width:760px){.tbl{grid-template-columns:minmax(0,1fr)}.tbl-d{width:190px;margin:0 auto}}
 
 footer{padding:50px 0 70px;text-align:center;color:var(--mute);font-size:14px;border-top:1px solid #ffffff10}
 footer .heart{color:var(--R)}
@@ -175,7 +185,7 @@ footer .heart{color:var(--R)}
 .hero h1{font-size:clamp(42px,7.4vw,92px);line-height:.98;font-weight:800;color:#fff}
 .hw{display:inline-block;white-space:nowrap}
 .hl{position:relative;display:inline-block;color:var(--gold);background:linear-gradient(180deg,#fff 26%,#ffe7ae 52%,#e0a345 78%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:hup .7s cubic-bezier(.2,.8,.2,1) calc(var(--i)*45ms) backwards}
-.hl::after{content:attr(data-l);position:absolute;inset:0;-webkit-text-fill-color:var(--lc);color:var(--lc);text-shadow:0 0 .08em #fff8,0 0 .32em var(--lc),0 0 .7em var(--lc);opacity:0;transition:opacity 1.3s;animation:hlit 1.7s ease-out calc(var(--i)*70ms + .25s) backwards}
+.hl::after{content:attr(data-l);position:absolute;inset:0;-webkit-text-fill-color:#fff1cc;color:#fff1cc;text-shadow:0 0 .08em #fff8,0 0 .32em var(--gold),0 0 .7em var(--gold);opacity:0;transition:opacity 1.3s;animation:hlit 1.7s ease-out calc(var(--i)*70ms + .25s) backwards}
 @keyframes hup{from{opacity:0;transform:translateY(.22em)}}@keyframes hlit{0%{opacity:0}28%{opacity:1}to{opacity:0}}
 .hstage{position:relative;margin-top:clamp(64px,11vh,104px)}
 .hdecks{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,224px));justify-content:center;gap:clamp(12px,6vw,92px)}

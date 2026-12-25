@@ -42,8 +42,9 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - A finish is shown by its place (1st, 2nd...), never with the words "Win" or "Loss". Draw a game with `UI.game(g)`: the timeline and the
   Game Logs share it. No running record beside a game.
 - Only show numbers he records or that are counted from them. No scores guessed from his comments (there was a "fun rating"; it is gone).
-- The links in the top bar match the section names: Decks, Game Logs, Deck Picker. The last one, Table, opens `lab/table/`.
-- The big title lights up letter by letter as the page opens. It never changes color on hover.
+- The links in the top bar match the section names: Decks, Game Logs, Deck Picker, Table. The Table section picks the name, deck and game, then opens `lab/table/`.
+- The logo (`art/logo.svg` and the top bar) is a five-pointed star with a dot for each mana color, in order: W, U, B, R, G.
+- The big title glows letter by letter as the page opens, only in its own gold. It never changes color on hover.
 - A deck's colors are the colors of all its commanders. When there are two, the deck's window shows both cards and both names.
 - Nothing stays focused after a click (`letGo` in `js/cards.js`): no gold frame, and Space or Enter must not press it again. Windows that
   open use `UI.focus(el)`, never `el.focus()`. Tab still shows a frame.

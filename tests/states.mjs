@@ -68,6 +68,7 @@ export const STATES = {
   'editor-stats': async (p) => { await toEditor(p); await p.locator('#stats').scrollIntoViewIfNeeded(); await p.locator('.sbx').first().waitFor(); await p.evaluate(() => document.querySelector('#stats').scrollIntoView({ behavior: 'instant' })); await p.clock.runFor(1000); },
   'battles': async (p) => { await at(p, '#battles'); },
   'calendar': async (p) => { await at(p, '#cal'); },
+  'table': async (p) => { await at(p, '#table'); await p.locator('#tbl').scrollIntoViewIfNeeded(); await p.clock.runFor(300); },
   'pack-closed': async (p) => { await at(p, '#fate'); await p.locator('#packc[data-ready]').waitFor(); await p.clock.runFor(500); },
   'pack-opened': async (p) => { await at(p, '#fate'); await p.locator('#packc[data-ready]').waitFor(); await p.locator('#pack').click({ force: true }); for (let i = 0; i < 85; i++) await p.clock.runFor(100); },
 };

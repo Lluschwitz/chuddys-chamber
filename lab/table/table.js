@@ -496,6 +496,8 @@ async function begin(name, id, many) {
   for (const P of N.P) P.st = { draw: 0, land: 0, spell: 0, mill: 0, lost: 0, dealt: 0 }; N.log = []; const setup = acts.length; go({ t: 'first', p: -1, who: Math.floor(Math.random() * many), at: Date.now() });
   N.id = s; rec = { id: s, at: Date.now(), players: decks.map((d, i) => ({ name: N.P[i].name, deck: d.id, cmd: d.cmd, main: d.main })), setup, acts }; tool = ''; document.body.classList.remove('tool'); G = N; busy = false; sel.clear(); stack = []; paint(); frame(); buttons(); draw(); keep(); toast(G.log.at(-1).text); home();
 }
-try { const s = JSON.parse(sessionStorage.getItem('cc-table2')); if (s?.G) { Object.assign(D, s.D); G = s.G; mats = s.mats; rec = s.rec; frame(); buttons(); draw(); home(); if (mine().kept) others(); } } catch { G = null; }
-size(); timing(); if (!G) start();
+try { const s = /practice/.test(location.search) ? null : JSON.parse(sessionStorage.getItem('cc-table2')); if (s?.G) { Object.assign(D, s.D); G = s.G; mats = s.mats; rec = s.rec; frame(); buttons(); draw(); home(); if (mine().kept) others(); } } catch { G = null; }
+const q0 = new URLSearchParams(location.search), solo = q0.has('practice'); if (location.search) history.replaceState(null, '', location.pathname);
+if (solo && store.get('names')?.[0]) { G = null; begin(store.get('names')[0], store.get('deck') || RAW[0][0], store.get('many') || 4).catch(() => start()); }
+size(); timing(); if (!G && !solo) start();
 if (/^(localhost|127\.)/.test(location.hostname)) { window.TABLE = { get G() { return G; }, get rec() { return rec; }, act, D, newGame, apply, db }; }
