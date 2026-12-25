@@ -2,3 +2,4 @@ node_modules/
 shots/
 test-results/
 test-report/
+.wrangler/

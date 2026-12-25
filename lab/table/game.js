@@ -1,6 +1,6 @@
 /* The table's game state and every action on it. No screen code here, so a relay can run the same file later.
    apply(G, action) changes G and returns nothing; what happened is added to G.log. Anything random comes from action.seed,
-   so the same actions always give the same game.
+   so the same actions always give the same game. a.p is whose cards or numbers it is about, a.by who did it (if left out, the same player).
    Board positions are in quarters of a card: a card is 4 wide and 4 tall. A board of r rows is 4r tall and 9r wide, so it
    keeps its shape as it grows and shrinks. Drawings (G.ink) are in thousandths of a board's width. */
 export const D = {};                       // card facts by Scryfall id: {name, uid, type, tline, mv, p, t, back, tokens}
@@ -95,7 +95,8 @@ function moveText(G, a, was, name, who) {
   return `${who} put ${name} ${to.z === 'hand' ? 'into' : to.z === 'lib' ? 'on' : 'into'} ${at}`;
 }
 
-/* ---------- actions ---------- */
+/* ---------- actions ----------
+   In a game with others a card can be gone by the time an action on it arrives, so every action skips cards that are not there. */
 const A = {
   move(G, a, say) {
     const ids = a.ids.filter((id) => G.cards[id]); if (!ids.length) return;
@@ -117,6 +118,7 @@ const A = {
   shuffle(G, a, say) { shuffle(G.P[a.p].lib, a.seed); say(`${G.P[a.p].name} shuffled`); },
   /* The end of a scry, surveil, cascade or reveal: each card looked at goes somewhere. */
   sort(G, a, say) {
+    a = { ...a, cards: a.cards.filter((x) => G.cards[x.id]?.z === 'lib') }; if (!a.cards.length) return; // someone may have moved one meanwhile
     const P = G.P[a.p], by = (z) => a.cards.filter((x) => x.to === z).map((x) => x.id), n = {}, cs = ['bf', 'gy', 'ex'].flatMap(by).map((id) => G.cards[id].d);
     by('top').reverse().forEach((id) => put(G, id, { z: 'lib' }));
     const bot = by('bottom'); if (a.seed) shuffle(bot, a.seed); bot.forEach((id) => put(G, id, { z: 'lib', at: -1 }));
@@ -133,23 +135,23 @@ const A = {
     say(`${P.name} ${sum < 0 ? 'lost' : 'gained'} ${Math.abs(sum)} life${a.from >= 0 ? ` from ${G.P[a.from].name}${a.cmd ? "'s commander" : ''}` : ''}, now ${P.life}`, key, sum);
   },
   pctr(G, a, say) { const P = G.P[a.p]; P.ctr[a.k] = Math.max(0, (P.ctr[a.k] || 0) + a.n); say(`${P.name} has ${P.ctr[a.k]} ${a.k}`, 'pc' + a.p + a.k); },
-  ctr(G, a, say) { for (const id of a.ids) { const c = G.cards[id]; if (!c) continue; const v = (c.ctr[a.k] || 0) + a.n; if (v > 0 || (a.k === '+1/+1' && v)) c.ctr[a.k] = v; else delete c.ctr[a.k]; } const c = G.cards[a.ids[0]]; say(`${a.ids.length > 1 ? a.ids.length + ' cards' : named(c)}: ${a.n > 0 ? '+' : '−'}${Math.abs(a.n)} ${a.k} counter`, 'ct' + a.ids + a.k, 0, a.ids.map((i) => G.cards[i]).filter((x) => x && !x.down).map((x) => x.d)); },
-  kw(G, a) { for (const id of a.ids) { const c = G.cards[id]; c.kw = c.kw.includes(a.k) ? c.kw.filter((x) => x !== a.k) : [...c.kw, a.k]; } },
-  note(G, a) { G.cards[a.id].note = a.text.slice(0, 24); },
-  face(G, a, say) { const c = G.cards[a.id]; c.face = c.face ? 0 : 1; if (c.face && a.k) c.k = a.k; else delete c.k; say(`${def(c).name} turned over`, 0, 0, [c.d + (c.face ? '/back' : '')]); },
-  down(G, a, say) { const c = G.cards[a.id]; c.down = c.down ? 0 : 1; say(c.down ? `${G.P[a.p].name} turned a card face down` : `${def(c).name} was turned face up`, 0, 0, c.down ? [] : [c.d]); },
-  token(G, a, say) { for (let i = 0; i < a.n; i++) { const id = 'c' + ++G.n, c = (G.cards[id] = { id, d: a.d, o: a.p, z: 'bf', b: String(a.p), n: G.n, x: -99, y: 0, ctr: {}, kw: [], tok: 1 }); Object.assign(c, spot(G, a.p, c)); } say(`${G.P[a.p].name} made ${a.n > 1 ? a.n + ' ' : ''}${D[a.d].name}${a.copy ? ' (copy)' : ' token' + (a.n > 1 ? 's' : '')}`, 0, 0, [a.d]); },
+  ctr(G, a, say) { a = { ...a, ids: a.ids.filter((id) => G.cards[id]) }; if (!a.ids.length) return; for (const id of a.ids) { const c = G.cards[id]; const v = (c.ctr[a.k] || 0) + a.n; if (v > 0 || (a.k === '+1/+1' && v)) c.ctr[a.k] = v; else delete c.ctr[a.k]; } const c = G.cards[a.ids[0]]; say(`${a.ids.length > 1 ? a.ids.length + ' cards' : named(c)}: ${a.n > 0 ? '+' : '−'}${Math.abs(a.n)} ${a.k} counter`, 'ct' + a.ids + a.k, 0, a.ids.map((i) => G.cards[i]).filter((x) => x && !x.down).map((x) => x.d)); },
+  kw(G, a) { for (const id of a.ids) { const c = G.cards[id]; if (!c) continue; c.kw = c.kw.includes(a.k) ? c.kw.filter((x) => x !== a.k) : [...c.kw, a.k]; } },
+  note(G, a) { if (G.cards[a.id]) G.cards[a.id].note = a.text.slice(0, 24); },
+  face(G, a, say) { const c = G.cards[a.id]; if (!c) return; c.face = c.face ? 0 : 1; if (c.face && a.k) c.k = a.k; else delete c.k; say(`${def(c).name} turned over`, 0, 0, [c.d + (c.face ? '/back' : '')]); },
+  down(G, a, say) { const c = G.cards[a.id]; if (!c) return; c.down = c.down ? 0 : 1; say(c.down ? `${G.P[a.p].name} turned a card face down` : `${def(c).name} was turned face up`, 0, 0, c.down ? [] : [c.d]); },
+  token(G, a, say) { if (a.def) D[a.d] ??= a.def; for (let i = 0; i < a.n; i++) { const id = 'c' + ++G.n, c = (G.cards[id] = { id, d: a.d, o: a.p, z: 'bf', b: String(a.p), n: G.n, x: -99, y: 0, ctr: {}, kw: [], tok: 1 }); Object.assign(c, spot(G, a.p, c)); } say(`${G.P[a.p].name} made ${a.n > 1 ? a.n + ' ' : ''}${D[a.d].name}${a.copy ? ' (copy)' : ' token' + (a.n > 1 ? 's' : '')}`, 0, 0, [a.d]); },
   mull(G, a, say) { const P = G.P[a.p]; [...P.hand].forEach((id) => put(G, id, { z: 'lib' })); shuffle(P.lib, a.seed); P.hand7 = a.n; for (let i = 0; i < a.n; i++) put(G, P.lib[0], { z: 'hand' }); say(a.first ? `${P.name} drew ${a.n} cards` : `${P.name} took a mulligan to ${a.n}`); },
   keep(G, a, say) { G.P[a.p].kept = true; say(`${G.P[a.p].name} kept ${G.P[a.p].hand.length} cards`); },
   first(G, a, say) { G.first = G.turn.p = a.who; const o = G.P.map((_, i) => G.P[(a.who + i) % G.P.length].name); say(`${o[0]} goes first, then ${[o.slice(1, -1).join(', '), o.at(-1)].filter(Boolean).join(' and ')}`); },
-  end(G, a, say) { G.turn.p = (G.turn.p + 1) % G.P.length; if (G.turn.p === G.first) G.turn.n++; say('', 'turn'); },
+  end(G, a, say) { if (a.of >= 0 && (a.of !== G.turn.p || a.no !== G.turn.n)) return; G.turn.p = (G.turn.p + 1) % G.P.length; if (G.turn.p === G.first) G.turn.n++; say('', 'turn'); },
   monarch(G, a, say) { G.monarch = G.monarch === a.p ? -1 : a.p; say(G.monarch < 0 ? 'No one is the monarch' : `${G.P[a.p].name} is the monarch`); },
   roll(G, a, say) { const v = 1 + Math.floor(rnd(a.seed)() * a.d); say(`${G.P[a.p].name} ${a.d === 2 ? 'flipped a coin: ' + (v === 1 ? 'heads' : 'tails') : `rolled a d${a.d}: ${v}`}`); },
   ink(G, a) { G.ink.push({ n: G.seq, p: a.p, b: String(a.b), pts: a.pts }); if (G.ink.length > 80) G.ink.shift(); },
   wipe(G, a, say) { G.ink = []; say(`${G.P[a.p].name} erased the drawings`); },
   tidy(G, a) {
     const cs = on(G, a.p), rank = (c) => (c.down ? 1 : kind(c) === 'Creature' ? 0 : kind(c) === 'Land' ? 2 : 1); cs.forEach((c) => { c.z = 'x'; }); G.rows[a.p] = MINROWS;
-    for (const c of cs.sort((p, q) => rank(p) - rank(q) || def(p).name.localeCompare(def(q).name) || p.n - q.n)) { Object.assign(c, spot(G, a.p, c)); c.z = 'bf'; c.n = ++G.n; }
+    for (const c of cs.sort((p, q) => rank(p) - rank(q) || def(p).name.localeCompare(def(q).name, 'en') || p.n - q.n)) { Object.assign(c, spot(G, a.p, c)); c.z = 'bf'; c.n = ++G.n; }
   },
 };
 A.undo = (G, a, say) => {
@@ -158,16 +160,17 @@ A.undo = (G, a, say) => {
   for (const e of es) { delete G.un[e.n]; for (const l of G.log) if (l.ns?.includes(e.n)) l.un = 1; }
   const x = es.find((e) => e.text); if (x) say(`${G.P[a.p].name} undid: ${es.length > 1 && x.t === 'life' ? 'a life change' : x.text}`, 0, 0, G.log.find((l) => l.ns?.includes(x.n))?.c);
 };
-export function apply(G, a) {
-  G.seq = (G.seq || 0) + 1; G.un ??= {}; G.by ??= []; const n = G.seq, was = a.p >= 0 && !FIXED.has(a.t) ? copy(G) : null; let text = '';
+/* light leaves out the undo note, which is most of the work: for old steps while a long game is replayed. */
+export function apply(G, a, light) {
+  G.seq = (G.seq || 0) + 1; G.un ??= {}; G.by ??= []; const n = G.seq, by = a.by ?? a.p, was = !light && by >= 0 && !FIXED.has(a.t) ? copy(G) : null; let text = '';
   A[a.t](G, a, (t, key, sum, c) => {
     key ||= undefined;
     let ns = [n]; const l = G.log.at(-1); if (key && l?.key === key && !l.un && key !== 'turn' && a.at - l.at < 1500 && !key.startsWith('draw') && !key.startsWith('life')) { ns = [...(l.ns || []), n]; G.log.pop(); }
     if (key?.startsWith('life') && G.joined) { ns = [...G.joined, n]; } delete G.joined;
     text = t; G.log.push({ p: a.p, turn: G.turn.n, of: G.turn.p, text: t, at: a.at || 0, key, sum, ns, t: a.t, ...(c?.length ? { c: c.slice(0, 60) } : {}) }); if (G.log.length > 800) G.log.shift();
   });
-  if (was) { const e = diff(was, G); if (e) { G.un[n] = { n, p: a.p, t: a.t, g: a.g || n, text: (text || SOFT[a.t] || '').replace(G.P[a.p].name + ' ', ''), ...e }; const mine = Object.values(G.un).filter((x) => x.p === a.p); if (mine.length > 30) delete G.un[mine[0].n]; } }
-  if (a.p >= 0) G.by[a.p] = n; room(G);
+  if (was) { const e = diff(was, G); if (e) { G.un[n] = { n, p: by, t: a.t, g: a.g || n, text: (text || SOFT[a.t] || '').replace(G.P[a.p].name + ' ', ''), ...e }; const mine = Object.values(G.un).filter((x) => x.p === by); if (mine.length > 30) delete G.un[mine[0].n]; } }
+  if (by >= 0) G.by[by] = n; room(G);
 }
 
 /* ---------- undo ----------

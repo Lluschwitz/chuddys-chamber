@@ -32,5 +32,10 @@ export function guide({ pics, key, touch, wide, icon }) {
    ${tile(icon('pen'), 'Draw', `Turn on the pen and draw on any board.${touch ? ' It is in the menu.' : ''}`, touch ? 'menu' : 'pen')}
    ${tile(wide ? '<span class="g-lay"><i></i><i></i><i></i><i></i></span>' : icon('layout'), 'Layout', wide ? 'Drag the parts of the table where you want them, or make all boards the same size.' : 'Put your board first or last, and the buttons at the top or bottom.', touch ? 'menu' : 'layout')}
    ${tile(icon('menu'), 'Menu', `Change your mat, open saved games or turn on the turn timer.`, 'menu')}
-  </div>${touch ? '' : '<p style="margin-top:20px"><button class="b" data-show="keys">See and change the hotkeys</button></p>'}`;
+  </div>${RELAY ? `<h3>Playing with others</h3><div class="g-g">
+   ${tile(bd('CODE'), 'Join', 'One player hosts and shares the code or the link. Up to four can play.')}
+   ${tile(`<span class="g-go">Skip turn</span>`, 'Turns', 'The button says Waiting until it is your turn. If the player whose turn it is has gone, anyone can skip that turn.')}
+   ${tile('<span class="g-list"><i>Away</i><i>Reconnecting</i></span>', 'Lost connection', 'Your game is kept. Open the link again, or use the button in the Table section of the main site. A code works for 7 days after its last use.')}
+   ${tile(icon('menu'), 'New game', 'In the menu. It ends the game for everyone and goes back to the lobby, where decks can be changed.', 'menu')}
+  </div>` : ''}${touch ? '' : '<p style="margin-top:20px"><button class="b" data-show="keys">See and change the hotkeys</button></p>'}`;
 }

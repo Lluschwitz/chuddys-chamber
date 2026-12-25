@@ -17,7 +17,7 @@ export const TIP = {
   /* menu */
   'Saved games': 'Logs and stats of past games', 'Tidy my board': 'Line up your cards by type', 'Change my mat': 'Picture behind your board', 'Reveal my hand': 'List your hand in the game log', Hotkeys: 'See and change the keys', 'Untap all': 'Turn all your cards upright',
   'Turn timer': 'Time of this turn, next to the turn number', "Show others' mats": "Pictures behind other players' boards", 'Add 10 cards to my board': 'For trying out a full board', 'New game': 'Leave this game and start another', 'Words on buttons': 'Names next to the icons in the bar', 'Reset hotkeys': 'Back to the original keys',
-  'Yours bigger': 'A large board for you, small ones for the others', 'All the same': 'Every board the same size', Reset: 'Back to the original layout',
+  'Skip turn': 'This player is away: go on to the next turn', Leave: 'Leave this game. You can come back with its code', 'Yours bigger': 'A large board for you, small ones for the others', 'All the same': 'Every board the same size', Reset: 'Back to the original layout',
   /* counters and keywords */
   '+1/+1': 'Adds to power and toughness', loyalty: 'Planeswalker life', charge: 'Used by the card it is on', shield: 'Lost instead of being destroyed or damaged', stun: 'Lost instead of untapping', time: 'One less each turn',
   flying: 'Blocked only by flying or reach', 'first strike': 'Deals its damage first', 'double strike': 'Deals damage first, then again', deathtouch: 'Any damage destroys a creature', haste: 'Can attack right away', hexproof: "Opponents can't target it", indestructible: "Damage and destroy effects don't kill it",

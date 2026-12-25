@@ -1,13 +1,16 @@
-/* The rough table: draws G (game.js) and turns clicks, drags and keys into actions. Everything runs on this device; there is no relay yet. */
+/* The rough table: draws G (game.js) and turns clicks, drags and keys into actions. A practice game runs on this device alone. In a game
+   with others (the online part, near the end) actions also go through the relay (net.js). ME is your seat; boards are laid out starting from it. */
 import { D, ZN, newGame, apply, botTurn, def, kind, permanent, wide, lastStep, LIFE } from './game.js';
 import { TIP, KEYS } from './tips.js';
 import { guide } from './guide.js';
+import { connect } from './net.js';
 import { fromArchidekt } from '../../editor/data.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const el = (t, c = '', h = '') => { const e = document.createElement(t); e.className = c; e.innerHTML = h; return e; };
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem('cc-table-' + k)); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem('cc-table-' + k, JSON.stringify(v)); } catch { /* storage full or blocked */ } } };
-const still = matchMedia('(prefers-reduced-motion:reduce)'), ME = 0, seed = () => (Math.random() * 2 ** 32) >>> 0, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const still = matchMedia('(prefers-reduced-motion:reduce)'), seed = () => (Math.random() * 2 ** 32) >>> 0, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let ME = 0, net = null, seats = [], playing = false; const time = () => (net ? net.now() : Date.now());
 let G = null, mats = [], W = false, sel = new Set(), hot = null, busy = false, lastKey = '', lastAt = 0, lastG = 0;
 let set = { mats: true, ...store.get('set') };
 /* How the table is laid out, kept on this device: where the opponents (opp) and the card view (card) sit, their shares of the
@@ -29,42 +32,43 @@ const learn = (s) => {
   const f = s.card_faces || [], one = f[0] || s, tl = s.type_line || one.type_line || '', o = D[s.id] || {};
   D[s.id] = { ...o, uid: s.id, name: s.name, tline: tl, type: o.type || ['Creature', 'Planeswalker', 'Battle', 'Land', 'Instant', 'Sorcery', 'Artifact', 'Enchantment'].find((t) => tl.split('//')[0].includes(t)) || 'Other', mv: s.cmc || 0, text: s.oracle_text || f.map((x) => x.oracle_text).join('\n'), p: s.power ?? one.power, t: s.toughness ?? one.toughness, loy: s.loyalty ?? one.loyalty, back: !!f[1]?.image_uris, faces: f[1] ? f.map((x) => ({ p: x.power, t: x.toughness })) : 0, tokens: (s.all_parts || []).filter((x) => x.component === 'token').map((x) => x.id) };
 };
+const pinned = {}, pin = () => { for (const id in pinned) if (D[id]) Object.assign(D[id], pinned[id]); }; // in a game with others, what the actions depend on is the same for everyone
 async function facts(ids) {
   const memo = store.get('facts') || {}, need = [...new Set(ids)].filter((id) => { if (memo[id]) { D[id] = { ...D[id], ...memo[id] }; return false; } return D[id]?.p === undefined && !D[id]?.seen; });
   for (let i = 0; i < need.length; i += 75) {
     try { const r = await fetch('https://api.scryfall.com/cards/collection', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ identifiers: need.slice(i, i + 75).map((id) => ({ id })) }) }); if (!r.ok) break; for (const s of (await r.json()).data) { learn(s); const d = D[s.id]; memo[s.id] = { uid: d.uid, name: d.name, tline: d.tline, type: d.type, mv: d.mv, p: d.p, t: d.t, loy: d.loy, back: d.back, faces: d.faces, tokens: d.tokens, seen: 1 }; } } catch { break; }
-    if (G) draw(); await wait(110);
+    pin(); if (G) draw(); await wait(110);
   }
-  store.set('facts', memo);
+  pin(); store.set('facts', memo);
 }
 const ptOf = (c) => { const d = def(c), f = d.faces?.[c.face ? 1 : 0] || d; if (c.down) return ['2', '2']; return f.p === undefined ? null : [f.p, f.t]; };
 
 /* ---------- doing things ---------- */
 const join = (a) => a.t === 'life' || a.t === 'pctr' || a.t === 'ctr' ? a.t + a.p + (a.ids || '') + (a.k || '') : '';
 function act(a, quiet) {
-  a = { p: ME, at: Date.now(), ...a }; const k = join(a);
-  if (k && k === lastKey && a.at - lastAt < 1500) a.g = lastG; else lastG = (G.seq || 0) + 1;
-  lastKey = quiet ? '' : k; lastAt = a.at; apply(G, a); rec?.acts.push(a); draw(); keep();
+  if (net && !playing) return; a = { p: ME, at: time(), ...a }; if (!quiet) a.by = ME; if (net) a.u = crypto.randomUUID(); if (a.t === 'token') a.def = D[a.d]; const k = join(a);
+  if (k && k === lastKey && a.at - lastAt < 1500) a.g = lastG; else { lastG = net ? a.u : (G.seq || 0) + 1; if (net && k) a.g = lastG; }
+  lastKey = quiet ? '' : k; lastAt = a.at; if (net) ahead(JSON.parse(JSON.stringify(a))); else { apply(G, a); rec?.acts.push(a); } draw(); keep();
 }
 /* Every game is saved on this device: who played what, and every action in order, so it can be replayed and counted later. */
 let rec = null, kt; const db = (mode, fn) => new Promise((ok) => { try { const o = indexedDB.open('cc-table', 1); o.onupgradeneeded = () => o.result.createObjectStore('games', { keyPath: 'id' }); o.onerror = () => ok(null); o.onsuccess = () => { const q = fn(o.result.transaction('games', mode).objectStore('games')); q.onsuccess = () => { ok(q.result); o.result.close(); }; q.onerror = () => { ok(null); o.result.close(); }; }; } catch { ok(null); } });
 const save = () => { clearTimeout(kt); kt = 0;
-  try { sessionStorage.setItem('cc-table2', JSON.stringify({ G, D, mats, rec })); } catch { /* too big to keep */ }
+  if (!net) try { sessionStorage.setItem('cc-table2', JSON.stringify({ G, D, mats, rec })); } catch { /* too big to keep */ }
   if (rec && mine().kept) db('readwrite', (t) => t.put({ ...rec, end: Date.now(), turn: G.turn.n, first: G.first, log: G.log, P: G.P.map((P) => ({ name: P.name, life: P.life, st: P.st })) }));
 }, keep = () => { clearTimeout(kt); kt = setTimeout(save, 400); };
 addEventListener('pagehide', () => { if (kt && G) save(); });
 /* Takes back your own last step and nobody else's. See the undo part of game.js. */
-function undo() { const { ns, text, late } = lastStep(G, ME); if (!ns.length) return toast(late ? 'Someone has changed that since' : 'Nothing to undo'); sel.clear(); close(true); act({ t: 'undo', ns }); toast(`Undid: ${text}${late ? '. A newer step was changed by someone since.' : ''}`); }
+function undo() { if (net && pend.length) return void setTimeout(() => (net && pend.length ? toast('Still sending') : undo()), 400); const { ns, text, late } = lastStep(G, ME); if (!ns.length) return toast(late ? 'Someone has changed that since' : 'Nothing to undo'); sel.clear(); close(true); act({ t: 'undo', ns }); toast(`Undid: ${text}${late ? '. A newer step was changed by someone since.' : ''}`); }
 const mine = () => G.P[ME];
 const lift = (id) => (sel.has(id) ? [...sel] : [id]);
 function play(id) { act({ t: 'move', ids: [id], to: { z: 'bf', b: G.cards[id].o } }); }
 const send = (ids, z, at) => { act({ t: 'move', ids, to: { z, at } }); sel.clear(); };
 function flick(id) { const c = G.cards[id]; if (!permanent(c)) return send([id], 'gy'); const ids = lift(id); act({ t: 'tap', ids, v: !c.tap }); }
-async function endTurn() { if (busy || G.turn.p !== ME) return; act({ t: 'end' }); await others(); }
+async function endTurn() { if (busy || G.turn.p !== ME) return; act({ t: 'end', of: ME, no: G.turn.n }); await others(); }
 /* The practice opponents take their turns until it is yours again. A new game started meanwhile stops them. */
 async function others() {
-  if (busy || G.turn.p === ME) return; busy = true; const g = G.id; draw();
-  while (G.turn.p !== ME) { const p = G.turn.p; for (const a of botTurn(G, p, seed())) { await wait(still.matches ? 60 : 240); if (G.id !== g) return; if (G.turn.p !== p) break; if (a.ids && !a.ids.every((i) => G.cards[i])) continue; act({ ...a, at: Date.now() }, true); } await wait(200); if (G.id !== g) return; if (G.turn.p === p) act({ t: 'end', p }, true); }
+  if (net || busy || G.turn.p === ME) return; busy = true; const g = G.id; draw();
+  while (G.turn.p !== ME) { const p = G.turn.p; for (const a of botTurn(G, p, seed())) { await wait(still.matches ? 60 : 240); if (G.id !== g) return; if (G.turn.p !== p) break; if (a.ids && !a.ids.every((i) => G.cards[i])) continue; act({ ...a, at: Date.now() }, true); } await wait(200); if (G.id !== g) return; if (G.turn.p === p) act({ t: 'end', p, of: p, no: G.turn.n }, true); }
   busy = false; draw(); toast(`Your turn ${G.turn.n}`);
 }
 
@@ -77,13 +81,14 @@ const gone = (v) => `transform:translateY(${(100 * (1 - Math.max(0, Math.min(1, 
 const ht = (p, v) => `<span class="ht" style="--pc:var(--p${p})"><span class="hs"><i style="${gone(v / LIFE)}"></i></span><b>${neg(v)}</b></span>`, sword = (p, n) => `<span class="ht swd${n ? '' : ' nil'}" style="--pc:var(--p${p})"><span class="hs"><i style="${gone(n / 21)}"></i></span><b>${n || ''}</b></span>`;
 const fill = (n, v, max) => { const h = $('.ht', n); h.lastChild.textContent = neg(v); $('i', h).style.cssText = gone(v / max); }, heart = (n, v) => fill(n, v, LIFE);
 function board(p) {
-  const s = el('section', 'bd'); s.dataset.b = p; s.style.setProperty('--pc', `var(--p${p})`);
+  const s = el('section', p === ME ? 'bd me' : 'bd'); s.dataset.b = p; s.style.setProperty('--pc', `var(--p${p})`);
   s.innerHTML = `<div class="bh"><button class="nm" data-a="player:${p}" data-tip="Life, counters and mat"></button><small></small><span class="sws">${G.P.map((q, i) => (i === p ? '' : `<button data-a="dmg:${p}:${i}">${sword(i, 0)}</button>`)).join('')}</span><button class="lf" data-a="player:${p}" data-tip="Life: click to change it">${ht(p, 0)}</button></div><div class="bg"><div class="mat"></div><div class="fl" data-drop="${p}"><div class="ln"></div></div><div class="pl">${['cmd', 'lib', 'gy', 'ex'].map((z) => `<div class="pi" role="button" tabindex="0" data-pile="${p}:${z}" data-drop="${p}:${z}"></div>`).join('')}</div><svg class="ik" viewBox="0 0 1000 540.5"></svg></div>`;
   return s;
 }
+const seatAt = (r) => (ME + r) % G.P.length; // seat r places after yours
 function frame() {
-  els.clear(); zone.clear(); $('#scr').replaceChildren(...G.P.map((_, p) => board(p))); $('#hand').replaceChildren();
-  $('#chips').innerHTML = G.P.map((_, p) => `<button data-a="jump:${p}" data-drop="chip:${p}" ${pc(p)}>${ht(p, 0)}<span></span></button>`).join('');
+  els.clear(); zone.clear(); $('#scr').replaceChildren(...G.P.map((_, r) => board(seatAt(r)))); $('#hand').replaceChildren();
+  $('#chips').innerHTML = G.P.map((_, r) => seatAt(r)).map((p) => `<button data-a="jump:${p}" data-drop="chip:${p}" ${pc(p)}>${ht(p, 0)}<span></span></button>`).join('');
 }
 const at = (e, x, y) => { e.style.left = x.toFixed(1) + 'px'; e.style.top = y.toFixed(1) + 'px'; };
 /* Works out where everything goes. geo.area keeps the rectangle of each part for the layout editor. */
@@ -92,7 +97,7 @@ function size() {
   const cu = W ? Math.max(21, Math.min(31, h / 34)) : 17, bar = $('#bar').offsetHeight, T = L.low ? 0 : bar, foot = L.low ? bar : 0, tall = cu * 5.6, open = up || !mine().kept || !L.tuck, peek = W ? 48 : 56, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), RH = 23.24, HO = 32, HM = 42, N = G.P.length, seats = G.P.map((_, p) => p), rest = seats.slice(1), n = N - 1;
   fan = { c: fan.c, cu, cw: cu * 4, tall, open, vis: open ? tall - 4 : peek, x: 8, w: w - 16, base: foot }; const keepOut = L.tuck ? peek : tall; let u; const area = { bar: [0, L.low ? h - bar : 0, w, bar] };
   if (W) {
-    const A = h - bar - keepOut - g * 2, cw = L.card === 'over' ? 0 : clamp(L.cs * w, 200, w * 0.5), M = w - 2 * g - (cw ? cw + g : 0), x0 = g + (cw && L.card === 'left' ? cw + g : 0), bd = (b) => $(`.bd[data-b="${b}"]`), flat = L.opp === 'top' || L.opp === 'bottom'; let mx = x0, mw = M, my = g, mh = A, line, v;
+    const A = h - bar - keepOut - g * 2, cw = L.card === 'over' ? 0 : clamp(L.cs * w, 200, w * 0.5), M = w - 2 * g - (cw ? cw + g : 0), x0 = g + (cw && L.card === 'left' ? cw + g : 0), bd = (r) => $(`.bd[data-b="${seatAt(r)}"]`), flat = L.opp === 'top' || L.opp === 'bottom'; let mx = x0, mw = M, my = g, mh = A, line, v;
     if (L.eq) {
       // Two boards sit side by side or one above the other, whichever is larger. With three, yours has a row to itself. The others follow clockwise.
       const cw2 = (M - g) / 2, ch = (A - g) / 2, k = L.corner, low = k[0] === 'b', left = k[1] === 'l', fit = (cw, h2) => Math.min(cw / 43, (h2 - HO - 2) / RH), beside = N === 2 && fit(cw2, A) >= fit(M, ch), ring = ['bl', 'tl', 'tr', 'br'];
@@ -116,7 +121,7 @@ function size() {
     area.mine = [8, L.last ? y0 + b + 8 : y0, w - 16, a]; area.opp = [8, L.last ? y0 : y0 + a + 8, w - 16, b]; area.hand = [8, h - foot - keepOut, w - 16, keepOut];
   }
   geo.area = area;
-  for (const s of $$('.bd')) { const b = s.dataset.b; s.style.setProperty('--v', u[b].toFixed(3) + 'px'); s.style.setProperty('--u', ((u[b] * 16.6) / (G.rows[b] * 4 + 0.6)).toFixed(3) + 'px'); s.classList.toggle('sm', W && u[b] < 6.5); }
+  for (const s of $$('.bd')) { const b = +s.dataset.b, v = u[(b - ME + N) % N]; s.style.setProperty('--v', v.toFixed(3) + 'px'); s.style.setProperty('--u', ((v * 16.6) / (G.rows[b] * 4 + 0.6)).toFixed(3) + 'px'); s.classList.toggle('sm', W && v < 6.5); }
   $('#hand').style.setProperty('--u', cu + 'px'); $('#hand').style.bottom = $('#hz').style.bottom = foot + 'px'; $('#hz').style.cssText += `;--u:${cu}px;height:${keepOut}px`; $('#keep').style.bottom = foot + tall + 26 + 'px';
 }
 /* The hand is a fan along the bottom edge. Only the tops show until a card is pointed at, or on a phone until the hand is touched. */
@@ -132,7 +137,7 @@ function overHand(x, y) {
   const half = fan.cw / 2; if (x < fan.c[0] - half - 14 || x > fan.c.at(-1) + half + 14) return null; let b = 0; fan.c.forEach((c, i) => { if (Math.abs(c - x) < Math.abs(fan.c[b] - x)) b = i; }); return mine().hand[b];
 }
 function face(c) {
-  const u = c.z === 'hand' ? 20 : W && c.b !== '0' ? 11 : 15, pt = c.z === 'bf' && ptOf(c), plus = c.ctr['+1/+1'] || 0; const h = `<div class="in">${pic(c, u > 13 && (W || devicePixelRatio > 2.5 || c.z === 'hand') ? 'normal' : 'small')}</div>`; let k = '', bt = '';
+  const u = c.z === 'hand' ? 20 : W && +c.b !== ME ? 11 : 15, pt = c.z === 'bf' && ptOf(c), plus = c.ctr['+1/+1'] || 0; const h = `<div class="in">${pic(c, u > 13 && (W || devicePixelRatio > 2.5 || c.z === 'hand') ? 'normal' : 'small')}</div>`; let k = '', bt = '';
   if (pt) { const add = (v) => (/^-?\d+$/.test(v) ? +v + plus : plus ? `${v}+${plus}` : v); bt = `<b class="${plus ? 'up' : ''}">${add(pt[0])}/${add(pt[1])}</b>`; }
   const loy = !pt && c.ctr.loyalty, cs = Object.entries(c.ctr).filter(([k]) => (k !== '+1/+1' || !pt) && !(k === 'loyalty' && loy)); if (loy) bt = `<b><i class="ms ms-loyalty-up" style="padding:0;background:none"></i>${loy}</b>`;
   bt += cs.map(([k, v]) => `<i title="${esc(k)}">${v}${CI[k] ? ` <span class="ms ms-counter-${CI[k]}"></span>` : ' ' + esc(k.slice(0, 6))}</i>`).join('');
@@ -163,7 +168,7 @@ function draw() {
   }
   for (const c of Object.values(G.cards)) zone.set(c.id, c.z === 'bf' ? '' : `${c.o}:${c.z}`);
   G.P.forEach((P, p) => {
-    const s = $(`.bd[data-b="${p}"]`), now = G.turn.p === p; s.classList.toggle('now', now); $('.nm', s).innerHTML = `<span>${esc(P.name)}</span>${now ? `<em>Turn ${G.turn.n}</em>${set.timer ? `<em class="ck" data-clock>${clock(turns(G.log, Date.now()).at(-1))}</em>` : ''}` : ''}${G.monarch === p ? `<em>${svg('crown')}</em>` : ''}`;
+    const s = $(`.bd[data-b="${p}"]`), now = G.turn.p === p; s.classList.toggle('now', now); $('.nm', s).innerHTML = `<span>${esc(P.name)}</span>${now ? `<em>Turn ${G.turn.n}</em>${set.timer ? `<em class="ck" data-clock>${clock(turns(G.log, time()).at(-1))}</em>` : ''}` : ''}${G.monarch === p ? `<em>${svg('crown')}</em>` : ''}${net && seats[p]?.on === false ? '<em class="aw">Away</em>' : ''}`;
     const ex = Object.entries(P.ctr).filter((x) => x[1]).map(([k, n]) => `<span data-tip="${n} ${k}. ${TIP[k] || ''}">${ico(PIC[k])}${n}</span>`);
     const h = (p === ME ? '' : `<span data-tip="${P.hand.length} cards in hand">${ico('hand')}${P.hand.length}</span>`) + ex.join(''), sm = $('small', s); if (sm._h !== h) { sm._h = h; sm.innerHTML = h; }
     for (const b of $$('.sws button', s)) { const i = b.dataset.a.split(':')[2], n = P.dmg[i] || 0; if (b._n !== n) { b._n = n; b.innerHTML = sword(i, n); } b.dataset.tip = `Commander damage from ${G.P[i].name}: ${n} of 21`; } heart($('.lf', s), P.life);
@@ -180,7 +185,7 @@ const svg = (a) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[a]}</svg>
 const ico = (k) => (ICON[k] ? svg(k) : k ? `<i class="ms ms-${k}" aria-hidden="true"></i>` : ''), PIC = { poison: 'counter-skull', energy: 'e', experience: 'counter-lore' };
 function buttons() {
   const b = (a, t, k = '', c = '', ic = a) => `<button data-a="${a}" class="${c}" data-tip="${t}: ${TIP[t] || ''}" data-key="${esc(k)}" aria-label="${t}"${c.includes('md') ? ` aria-pressed="${c.includes('act')}"` : ''}>${svg(ic)}<span>${t}</span></button>`, gr = (...x) => `<div class="g">${x.join('')}</div>`, n = sel.size, on = (t) => (tool === t ? 'md act' : 'md');
-  const end = busy ? b('end', 'Waiting', '', 'go') : b('end', 'End turn', binds.end, 'go'), many = n > 1 ? gr(`<em>${n} selected</em>`, b('stap', 'Tap', binds.tap, '', 'tap'), b('sgy', 'Graveyard', binds.gy, '', 'mill'), b('sno', 'Deselect', 'Esc', '', 'no')) : '';
+  const t = G.turn.p, end = net && t !== ME && seats[t]?.on === false ? b('skip', 'Skip turn', '', 'go', 'end') : (net ? t !== ME : busy) ? b('end', 'Waiting', '', 'go') : b('end', 'End turn', binds.end, 'go'), many = n > 1 ? gr(`<em>${n} selected</em>`, b('stap', 'Tap', binds.tap, '', 'tap'), b('sgy', 'Graveyard', binds.gy, '', 'mill'), b('sno', 'Deselect', 'Esc', '', 'no')) : '';
   const h = W ? gr(b('menu', 'Menu', '', 'ic'), b('undo', 'Undo', binds.undo)) + gr(b('tokens', 'Tokens', binds.tokens), b('dice', 'Dice', binds.dice)) + gr(b('point', 'Point', binds.point && 'hold ' + binds.point, on('point')), b('pen', 'Pen', binds.pen, on('pen')), tool === 'pen' || G.ink.length ? b('wipe', 'Erase') : '') + many + '<i class="sp"></i>' + gr(b('guide', 'Guide', binds.guide, 'ic'), b('keys', 'Hotkeys', '', 'ic'), b('log', 'Game log', binds.log, 'ic'), b('layout', 'Layout', '', 'ic')) + gr(end)
     : gr(b('menu', 'Menu'), b('undo', 'Undo'), b('tokens', 'Tokens'), b('dice', 'Dice'), tool === 'pen' ? b('pen', 'Pen', '', 'md act') : b('point', 'Point', '', on('point')), b('log', 'Log'), b('guide', 'Guide'), end.replace('<span>End turn', '<span>End'));
   const A = $('#bar'); if (A._h !== h || A._w !== innerWidth + String(L.words)) { A._h = h; A._w = innerWidth + String(L.words); A.innerHTML = h; A.classList.remove('tight'); A.classList.toggle('tight', W && A.scrollWidth > A.clientWidth); }
@@ -263,7 +268,7 @@ const who = (P, i) => `<span class="pn" ${pc(i)}>${esc(P.name)}</span>`;
 function playerMenu(p, at, by = -1) {
   let from = by >= 0 ? by : G.turn.p === p ? -1 : G.turn.p, chose = by >= 0, cmd = by >= 0; const hit = (n) => { const w = n < 0 || chose || cmd ? from : -1; act({ t: 'life', p, n, from: w, cmd: cmd && w >= 0 ? 1 : 0 }); }, pick = (i) => () => { from = i; chose = true; if (i < 0) cmd = false; paint(); };
   const f = () => { const P = G.P[p], L = (n) => B((n > 0 ? '+' : '−') + Math.abs(n), () => hit(n)), dm = Object.entries(P.dmg).filter((x) => x[1]);
-    return `<h2 class="lh">${ht(p, P.life)}${esc(P.name)}</h2><div class="bs lb5">${[-5, -1, 1, 5].map(L).join('')}${B('Set', () => ask('Life', P.life, (v) => { if (/^-?\d+$/.test(v) && +v !== G.P[p].life) hit(v - G.P[p].life); }))}</div><h3>From</h3>${SEG([['No one', from < 0, pick(-1)], ...G.P.map((q, i) => [who(q, i), from === i, pick(i)]).filter((_, i) => i !== p)])}${from >= 0 ? SW(svg('sword') + 'Commander damage', cmd, () => { cmd = !cmd; paint(); }) : ''}${dm.length ? `<div class="dms">${dm.map(([i, n]) => `<span>${sword(i, n)}${esc(G.P[i].name)}</span>`).join('')}</div>` : ''}<h3>Counters</h3>${['poison', 'energy', 'experience'].map((k) => S(ico(PIC[k]) + k, P.ctr[k] || 0, () => act({ t: 'pctr', p, k, n: -1 }), () => act({ t: 'pctr', p, k, n: 1 }))).join('')}${SW(svg('crown') + 'Monarch', G.monarch === p, () => act({ t: 'monarch', p }))}<div class="bs" style="margin-top:10px">${I('mat', 'Change mat', () => matMenu(p))}</div>`; }; open(f, at);
+    return `<h2 class="lh">${ht(p, P.life)}${esc(P.name)}</h2><div class="bs lb5">${[-5, -1, 1, 5].map(L).join('')}${B('Set', () => ask('Life', P.life, (v) => { if (/^-?\d+$/.test(v) && +v !== G.P[p].life) hit(v - G.P[p].life); }))}</div><h3>From</h3>${SEG([['No one', from < 0, pick(-1)], ...G.P.map((q, i) => [who(q, i), from === i, pick(i)]).filter((_, i) => i !== p)])}${from >= 0 ? SW(svg('sword') + 'Commander damage', cmd, () => { cmd = !cmd; paint(); }) : ''}${dm.length ? `<div class="dms">${dm.map(([i, n]) => `<span>${sword(i, n)}${esc(G.P[i].name)}</span>`).join('')}</div>` : ''}<h3>Counters</h3>${['poison', 'energy', 'experience'].map((k) => S(ico(PIC[k]) + k, P.ctr[k] || 0, () => act({ t: 'pctr', p, k, n: -1 }), () => act({ t: 'pctr', p, k, n: 1 }))).join('')}${SW(svg('crown') + 'Monarch', G.monarch === p, () => act({ t: 'monarch', p }))}${net && p !== ME ? '' : `<div class="bs" style="margin-top:10px">${I('mat', 'Change mat', () => matMenu(p))}</div>`}`; }; open(f, at);
 }
 /* When each turn began and ended, read from the log. A first turn begins once everyone has kept a hand. */
 function turns(log, end) {
@@ -271,7 +276,7 @@ function turns(log, end) {
   if (o.length) o.at(-1).end = end; return o;
 }
 const clock = (t) => { const s = t ? Math.max(0, Math.round((typeof t === 'number' ? t : t.end - t.at) / 1000)) : 0, h = Math.floor(s / 3600), z = (n) => String(n).padStart(2, '0'); return h ? `${h}:${z(Math.floor(s / 60) % 60)}:${z(s % 60)}` : `${Math.floor(s / 60)}:${z(s % 60)}`; };
-let tick1 = 0; const timing = () => { clearInterval(tick1); if (set.timer) tick1 = setInterval(() => { if (G && !document.hidden) for (const n of $$('[data-clock]')) n.textContent = clock(turns(G.log, Date.now()).at(-1)); }, 1000); };
+let tick1 = 0; const timing = () => { clearInterval(tick1); if (set.timer) tick1 = setInterval(() => { if (G && !document.hidden) for (const n of $$('[data-clock]')) n.textContent = clock(turns(G.log, time()).at(-1)); }, 1000); };
 /* The symbol for a line of the log. */
 const sign = (l) => { const t = l.text; if (l.t === 'move') return /graveyard$/.test(t) ? 'graveyard' : /exile$/.test(t) ? 'exile' : /hand$/.test(t) ? 'hand' : /library$/.test(t) ? 'library' : 'play'; if (l.t === 'say') return /searched/.test(t) ? 'search' : 'reveal'; if (l.t === 'pctr') return PIC[t.split(' ').at(-1)]; return { draw: 'draw', mill: 'mill', shuffle: 'shuffle', life: l.key?.endsWith('/1') ? 'sword' : 'heart', untap: 'untap', sort: 'scry', ctr: 'plus', token: 'token', face: 'flip', down: 'flip', keep: 'hand', mull: 'hand', first: 'order', monarch: 'crown', roll: 'dice', wipe: 'wipe', undo: 'undo' }[l.t] || ''; };
 const rx = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -295,7 +300,7 @@ const showHand = () => act({ t: 'say', text: `${mine().name} revealed their hand
 function moreMenu() {
   open(() => `<h2>Menu</h2>${W ? '' : `<div class="bs">${I('untap', 'Untap all', then(DO.untap))}${I('layout', 'Layout', then(layoutMenu))}${I('pen', 'Pen', then(DO.pen))}${G.ink.length ? I('wipe', 'Erase drawings', then(DO.wipe)) : ''}</div><h3>Table</h3>`}<div class="bs">${I('saved', 'Saved games', savedMenu)}${I('tidy', 'Tidy my board', then(() => act({ t: 'tidy' })))}${I('reveal', 'Reveal my hand', then(showHand))}${I('mat', 'Change my mat', () => matMenu(ME))}</div>
 <h3>Settings</h3>${SW("Show others' mats", set.mats, () => { set.mats = !set.mats; store.set('set', set); draw(); })}${SW('Turn timer', set.timer, () => { set.timer = !set.timer; store.set('set', set); timing(); draw(); })}
-<h3>Practice tools</h3><div class="bs">${I('add', 'Add 10 cards to my board', then(() => { const ids = mine().lib.filter((i) => permanent(G.cards[i])).slice(0, 10); act({ t: 'move', ids, to: { z: 'bf', b: ME } }); }))}${I('fresh', 'New game', then(start))}</div><div class="bs" style="margin-top:14px"><a class="b" href="../../">Main site</a></div>`);
+${net ? `<h3>Game ${net.code}</h3><div class="bs">${I('fresh', 'New game', againMenu)}${I('no', 'Leave', leave)}</div>` : `<h3>Practice tools</h3><div class="bs">${I('add', 'Add 10 cards to my board', then(() => { const ids = mine().lib.filter((i) => permanent(G.cards[i])).slice(0, 10); act({ t: 'move', ids, to: { z: 'bf', b: ME } }); }))}${I('fresh', 'New game', then(() => start()))}</div>`}<div class="bs" style="margin-top:14px"><a class="b" href="../../">Main site</a></div>`);
 }
 const below = (a) => { const r = $(`#bar [data-a="${a}"]`)?.getBoundingClientRect(); return r ? [r.left - 8, r.bottom + 48] : null; };
 const DIE = { 2: '<circle cx="24" cy="24" r="20"/><circle cx="24" cy="24" r="15.500"/>', 4: '<path d="M24 4 45 42H3z"/>', 6: '<rect x="6" y="6" width="36" height="36" rx="5"/>', 8: '<path d="M24 3 44 24 24 45 4 24z"/>', 10: '<path d="M24 3 45 21v7L24 45 3 28v-7z"/>', 12: '<path d="M24 3 44 18 37 42H11L4 18z"/>', 20: '<path d="M24 3 43 13.500v21L24 45 5 34.500v-21z"/>' };
@@ -338,10 +343,10 @@ addEventListener('keydown', (e) => {
   const had = c === 'Backspace' ? '' : Object.keys(binds).find((k) => k !== id && binds[k] === c); binds[id] = c === 'Backspace' ? '' : c; if (had) binds[had] = ''; hear = ''; store.set('keys', binds); said = had ? `${c} moved to "${nameK(id)}". "${nameK(had)}" has no key now.` : `${nameK(id)}: ${binds[id] || 'no key'}`; draw();
 }, true);
 /* ---------- the guide, and pointing at the real thing it talks about ---------- */
-const TO = { lib: '[data-pile="0:lib"]', gy: '[data-pile="0:gy"]', life: '.bd[data-b="0"] .lf', dmg: '.bd[data-b="0"] .sws' };
+const TO = { lib: '.me [data-pile$=":lib"]', gy: '.me [data-pile$=":gy"]', life: '.bd.me .lf', dmg: '.bd.me .sws' };
 function guideMenu() { const l = Object.values(G.cards).filter((c) => c.o === ME && !c.tok), pics = [...l.filter((c) => def(c).type === 'Creature'), ...l].slice(0, 7).map((c) => img(def(c).uid, 'normal')), f = () => guide({ pics, key: (id) => esc(binds[id]), touch: !matchMedia('(hover:hover)').matches, wide: W, icon: svg }); f.cls = 'guide'; open(f); }
 function spot(id) {
-  close(true); if (id === 'keys') return keysMenu(); const t = $(TO[id] || `#bar [data-a="${id}"]`); if (!t) return; if (!W && TO[id]) $('.bd[data-b="0"]').scrollIntoView({ block: 'start' });
+  close(true); if (id === 'keys') return keysMenu(); const t = $(TO[id] || `#bar [data-a="${id}"]`); if (!t) return; if (!W && TO[id]) $('.bd.me').scrollIntoView({ block: 'start' });
   const r = t.getBoundingClientRect(), n = el('div', 'spot'), off = () => { n.remove(); removeEventListener('pointerdown', off, true); }; n.style.cssText = `left:${r.left - 5}px;top:${r.top - 5}px;width:${r.width + 10}px;height:${r.height + 10}px`; document.body.append(n); addEventListener('pointerdown', off, true);
   n.animate(still.matches ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 0, transform: 'scale(1.15)' }, { opacity: 1, transform: 'none', offset: 0.12 }, { opacity: 0.35, offset: 0.3 }, { opacity: 1, offset: 0.45 }, { opacity: 0.35, offset: 0.6 }, { opacity: 1, offset: 0.75 }, { opacity: 0 }], { duration: 3000 }).onfinish = off;
 }
@@ -351,7 +356,7 @@ addEventListener('pointerover', (e) => {
   if (e.pointerType !== 'mouse' || !matchMedia('(hover:hover)').matches) return; const t = e.target.closest?.('[data-tip]'); if (t === tipOn) return; noTip(); if (!t || !t.dataset.tip || P0?.on) return; tipOn = t;
   tipT = setTimeout(() => { if (!t.isConnected) return; const n = $('#tip'), k = t.dataset.key; n.innerHTML = esc(t.dataset.tip) + (k ? `<span class="kx">${esc(k)}</span>` : ''); n.hidden = false; const r = t.getBoundingClientRect(), w = n.offsetWidth, h = n.offsetHeight, y = r.bottom + 7 + h > innerHeight - 4 ? r.top - h - 7 : r.bottom + 7; n.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)) + 'px'; n.style.top = y + 'px'; }, performance.now() - tipLast < 250 ? 60 : 420);
 }); addEventListener('pointerdown', noTip, true); addEventListener('keydown', noTip, true); document.documentElement.addEventListener('pointerleave', noTip);
-const setMat = (p, u) => { mats[p] = u; if (p === ME) store.set('mat', u); draw(); keep(); };
+const setMat = async (p, u) => { mats[p] = u; if (p === ME) store.set('mat', u); draw(); keep(); if (net && p === ME) net.act({ t: 'mat', p, by: p, u: crypto.randomUUID(), at: time(), url: await matOut(u) }); };
 function matMenu(p) {
   let found = [], msg = ''; const f = () => `<h2>Mat image</h2><div class="fd"><label for="mq">Search card art</label><input type="text" id="mq" placeholder="Card name"></div>${msg ? `<p>${msg}</p>` : ''}<div class="gr" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr));margin-bottom:14px">${found.map((s) => `<button data-f="${fns.push(() => { setMat(p, s.u); close(); }) - 1}"><img style="aspect-ratio:4/3;object-fit:cover" src="${esc(s.u)}" alt="${esc(s.n)}"><small>${esc(s.n)}, art by ${esc(s.a)}</small></button>`).join('')}</div><div class="fd"><label for="mu">Or paste an image link</label><input type="text" id="mu" placeholder="https://"></div><div class="bs">${B('Use link', link, 'go')}${B('Choose a photo', photo)}${B('No image', () => { setMat(p, ''); close(); })}</div>`;
   const link = () => { const u = $('#mu').value.trim(); if (!/^https?:\/\//.test(u)) return toast('Paste a link that starts with https://'); const i = new Image(); i.onload = () => { setMat(p, u); close(); }; i.onerror = () => toast('That link is not an image'); i.src = u; };
@@ -360,20 +365,21 @@ function matMenu(p) {
 }
 
 /* ---------- pointing and drawing. Places are kept as thousandths of a board's width, so they match on every screen ---------- */
-let tool = '', laser = false, mY = 0, ray = [], rings = [], rq = 0;
+let tool = '', laser = false, mY = 0, ray = [], rings = [], rq = 0, rayAt = 0;
 const line = (l) => `<polyline points="${l.pts.length > 2 ? l.pts.join(' ') : [...l.pts, ...l.pts].join(' ')}" stroke="var(--p${l.p})"/>`;
 const pickTool = (t) => { tool = tool === t ? '' : t; document.body.classList.toggle('tool', !!tool); buttons(); if (tool) toast(tool === 'pen' ? 'Draw on any board. Click Pen again to stop.' : W ? `Hold the mouse button to point. Next time, hold ${binds.point || 'the middle button'}.` : 'Touch and drag to point'); };
-const bgs = () => $$('.bd .bg'), place = (b, x, y) => { const r = bgs()[b].getBoundingClientRect(), k = 1000 / r.width; return [Math.round((x - r.left) * k), Math.round((y - r.top) * k)]; };
+const bgs = () => G.P.map((_, p) => $(`.bd[data-b="${p}"] .bg`)), place = (b, x, y) => { const r = bgs()[b].getBoundingClientRect(), k = 1000 / r.width; return [Math.round((x - r.left) * k), Math.round((y - r.top) * k)]; };
 const boardAt = (x, y) => bgs().findIndex((n) => { const r = n.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
-function shine(x, y, press) { const b = boardAt(x, y); if (b < 0) return; const [X, Y] = place(b, x, y), t = performance.now(), q = { p: ME, b, x: X, y: Y, t, press }; ray.push(q); if (press) rings.push({ ...q, id: cardAt(document.elementFromPoint(x, y)) }); if (!rq) rq = requestAnimationFrame(glow); }
+function shine(x, y, press) { const b = boardAt(x, y); if (b < 0) return; const [X, Y] = place(b, x, y), t = performance.now(), q = { p: ME, b, x: X, y: Y, t, press }; const id = press ? cardAt(document.elementFromPoint(x, y)) : null; ray.push(q); if (press) rings.push({ ...q, id }); if (net && (press || t - rayAt > 45)) { rayAt = t; net.send({ t: 'ray', q: [b, X, Y, press ? 1 : 0] }); } if (!rq) rq = requestAnimationFrame(glow); }
 function glow() {
   const C = $('#ray'), k = Math.min(2, devicePixelRatio), t = performance.now(), g = C.getContext('2d'), w = innerWidth, h = innerHeight, R = bgs().map((n) => n.getBoundingClientRect()), xy = (q) => { const r = R[q.b]; return [r.left + (q.x * r.width) / 1000, r.top + (q.y * r.width) / 1000]; };
   if (C.width !== Math.round(w * k) || C.height !== Math.round(h * k)) { C.width = Math.round(w * k); C.height = Math.round(h * k); } C.hidden = false; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = 'round';
-  const last = ray.at(-1), col = getComputedStyle(document.body).getPropertyValue('--p' + (last || rings[0])?.p); g.strokeStyle = g.fillStyle = col; rings = rings.filter((q) => t - q.t < 1300);
-  ray = ray.filter((q, i) => t - q.t < 600 || (laser && i === ray.length - 1));
-  for (let i = 1; i < ray.length; i++) { if (ray[i].press) continue; const a = xy(ray[i - 1]), b = xy(ray[i]), v = Math.max(0, 1 - (t - ray[i].t) / 600); for (const [wd, al] of [[12, 0.22], [4, 0.95]]) { g.globalAlpha = al * v; g.lineWidth = wd * (0.35 + 0.65 * v); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); } }
-  for (const q of rings) { const v = (t - q.t) / 1300, n = q.id && els.get(q.id); if (n) { const r = (n.querySelector('.in') || n).getBoundingClientRect(); g.globalAlpha = Math.min(1, 2 - 2 * v); g.lineWidth = 4; g.beginPath(); g.roundRect(r.left - 3, r.top - 3, r.width + 6, r.height + 6, 6); g.stroke(); } if (!still.matches && v < 0.6) { g.globalAlpha = 1 - v / 0.6; g.lineWidth = 3; g.beginPath(); g.arc(...xy(q), 8 + 60 * v, 0, 7); g.stroke(); } }
-  if (last && ray.length) { const p = xy(last), v = laser ? 1 : Math.max(0, 1 - (t - last.t) / 600); g.globalAlpha = 0.3 * v; g.beginPath(); g.arc(...p, 13, 0, 7); g.fill(); g.globalAlpha = v; g.beginPath(); g.arc(...p, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(...p, 2.5, 0, 7); g.fill(); }
+  const css = getComputedStyle(document.body), ink = (p) => (g.strokeStyle = g.fillStyle = css.getPropertyValue('--p' + p)); rings = rings.filter((q) => t - q.t < 1300);
+  const held = laser && ray.findLast((q) => q.p === ME); ray = ray.filter((q) => t - q.t < 600 || q === held); if (net && held && t - rayAt > 250) { rayAt = t; net.send({ t: 'ray', q: [held.b, held.x, held.y, 0] }); }
+  for (const P of new Set(ray.map((q) => q.p))) { const own = ray.filter((q) => q.p === P); ink(P);
+  for (let i = 1; i < own.length; i++) { if (own[i].press) continue; const a = xy(own[i - 1]), b = xy(own[i]), v = Math.max(0, 1 - (t - own[i].t) / 600); for (const [wd, al] of [[12, 0.22], [4, 0.95]]) { g.globalAlpha = al * v; g.lineWidth = wd * (0.35 + 0.65 * v); g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); } }
+  const last = own.at(-1), p = xy(last), v = last === held ? 1 : Math.max(0, 1 - (t - last.t) / 600); g.globalAlpha = 0.3 * v; g.beginPath(); g.arc(...p, 13, 0, 7); g.fill(); g.globalAlpha = v; g.beginPath(); g.arc(...p, 6, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(...p, 2.5, 0, 7); g.fill(); }
+  for (const q of rings) { ink(q.p); const v = (t - q.t) / 1300, n = q.id && els.get(q.id); if (n) { const r = (n.querySelector('.in') || n).getBoundingClientRect(); g.globalAlpha = Math.min(1, 2 - 2 * v); g.lineWidth = 4; g.beginPath(); g.roundRect(r.left - 3, r.top - 3, r.width + 6, r.height + 6, 6); g.stroke(); } if (!still.matches && v < 0.6) { g.globalAlpha = 1 - v / 0.6; g.lineWidth = 3; g.beginPath(); g.arc(...xy(q), 8 + 60 * v, 0, 7); g.stroke(); } }
   g.globalAlpha = 1; if (ray.length || rings.length) rq = requestAnimationFrame(glow); else { rq = 0; C.hidden = true; }
 }
 
@@ -446,7 +452,7 @@ function press(q, e) {
 addEventListener('contextmenu', (e) => { if (!G || e.target.closest('input')) return; e.preventDefault(); if (e.pointerType === 'touch' || top()) return; const id = cardAt(e.target), p = e.target.closest('[data-pile]'); if (id) open(cardMenu(id), [e.clientX, e.clientY]); else if (p) pileMenu(+p.dataset.pile[0], p.dataset.pile.slice(2), [e.clientX, e.clientY]); });
 addEventListener('pointerover', (e) => { if (e.pointerType !== 'mouse' || P0?.on || !G || hh || laying) return; const id = cardAt(e.target) || (!e.target.closest('[data-pile$=":lib"]') && e.target.closest('[data-pile]')?.dataset.top) || null; if (id === hot || mine().hand.includes(id)) return; els.get(hot)?.classList.remove('hov'); hot = id; els.get(hot)?.classList.add('hov'); peek(hot); });
 const DO = {
-  guide: guideMenu, until: untilMenu, untap: () => act({ t: 'untap' }), draw: () => act({ t: 'draw', n: 1 }), mill: () => act({ t: 'mill', n: 1 }), scry: () => look({ title: 'Scry' }), undo, menu: moreMenu, layout: layoutMenu, dice: diceMenu, reveal: revealMenu, tokens: () => tokens(), layset: (k) => { if (k === 'done') return layDone(); if (k === 'reset') Object.assign(L, LAY); else if (k === 'words') L.words = !L.words; else L.eq = k === 'eq'; store.set('layout2', L); draw(); lay(); }, log: () => logMenu(), end: endTurn, point: () => pickTool('point'), pen: () => pickTool('pen'), wipe: () => { if (G.ink.length) act({ t: 'wipe' }); },
+  guide: guideMenu, until: untilMenu, untap: () => act({ t: 'untap' }), draw: () => act({ t: 'draw', n: 1 }), mill: () => act({ t: 'mill', n: 1 }), scry: () => look({ title: 'Scry' }), undo, menu: moreMenu, layout: layoutMenu, dice: diceMenu, reveal: revealMenu, tokens: () => tokens(), layset: (k) => { if (k === 'done') return layDone(); if (k === 'reset') Object.assign(L, LAY); else if (k === 'words') L.words = !L.words; else L.eq = k === 'eq'; store.set('layout2', L); draw(); lay(); }, log: () => logMenu(), end: endTurn, skip: () => { if (net && G.turn.p !== ME) act({ t: 'end', of: G.turn.p, no: G.turn.n }); }, point: () => pickTool('point'), pen: () => pickTool('pen'), wipe: () => { if (G.ink.length) act({ t: 'wipe' }); },
   keep: () => { act({ t: 'keep' }); others(); }, mull: (n) => act({ t: 'mull', n: n === '7' ? 7 : Math.max(1, mine().hand7 - 1), seed: seed() }), stap: () => { const ids = [...sel]; act({ t: 'tap', ids, v: !ids.every((i) => G.cards[i].tap) }); }, sgy: () => send([...sel], 'gy'), sno: () => { sel.clear(); draw(); },
   life: (p, n) => act({ t: 'life', p: +p, n: +n }), keys: () => keysMenu(), dmg: (p, i, e) => playerMenu(+p, e.detail ? [e.clientX, e.clientY] : null, +i), player: (p, _, e) => playerMenu(+p, e.detail ? [e.clientX, e.clientY] : null), jump: (p) => $(`.bd[data-b="${p}"]`).scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth', block: 'start' }),
 };
@@ -476,13 +482,13 @@ async function deck(id) {
   const j = await (await fetch(`../../editor/decks/${id}.json`)).json(), d = j.cats && j.cards?.[0]?.uid ? j : fromArchidekt(j), inn = d.cards.filter((c) => !d.cats[c.cats[0]]?.out), isC = (c) => c.cats[0] === 'Commander', many = (l) => l.flatMap((c) => Array(c.qty).fill(c.uid));
   for (const c of inn) D[c.uid] = { uid: c.uid, name: c.name, type: c.type, tline: c.tline, mv: c.mv, text: c.text, ...D[c.uid] }; return { id, cmd: many(inn.filter(isC)), main: many(inn.filter((c) => !isC(c))) };
 }
-function start() {
+function start(code, note) {
   const names = store.get('names') || []; let going = false, many = store.get('many') || 4;
-  const f = () => `<h2>Commander table</h2><p>A rough version to try. The other players are practice opponents that take simple turns.</p><div class="fd"><label for="nm">Your name</label><input type="text" id="nm" maxlength="16" list="nms" autocomplete="off" value="${esc(names[0] || '')}"><datalist id="nms">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div><div class="fd"><label for="dk">Deck</label><select id="dk">${RAW.map((r) => `<option value="${r[0]}"${String(r[0]) === String(store.get('deck')) ? ' selected' : ''}>${esc(r[1])}</option>`).join('')}</select></div><div class="fd"><label>Players</label>${SEG([2, 3, 4].map((n) => [n, n === many, () => { many = n; $$('#sheet .seg button').forEach((b, i) => b.setAttribute('aria-checked', i === n - 2)); }]))}</div>${B('Start', go, 'go')} <a class="b" href="../../">Main site</a>`;
+  const f = () => `<h2>${code ? `Join game ${code}` : 'Commander table'}</h2><p>${note || (code ? 'Choose a name and a deck.' : 'A practice game. The other players take simple turns by themselves.')}</p><div class="fd"><label for="nm">Your name</label><input type="text" id="nm" maxlength="16" list="nms" autocomplete="off" value="${esc(names[0] || '')}"><datalist id="nms">${names.map((n) => `<option value="${esc(n)}">`).join('')}</datalist></div><div class="fd"><label for="dk">Deck</label><select id="dk">${RAW.map((r) => `<option value="${r[0]}"${String(r[0]) === String(store.get('deck')) ? ' selected' : ''}>${esc(r[1])}</option>`).join('')}</select></div>${code ? '' : `<div class="fd"><label>Players</label>${SEG([2, 3, 4].map((n) => [n, n === many, () => { many = n; $$('#sheet .seg button').forEach((b, i) => b.setAttribute('aria-checked', i === n - 2)); }]))}</div>`}${B(code ? 'Join' : 'Start', go, 'go')} <a class="b" href="../../">Main site</a>`;
   const go = async () => {
-    const name = $('#nm').value.trim(), id = +$('#dk').value; if (!name) { $('#nm').focus(); return toast('Type a name first'); } if (going) return; going = true; $('#sheet .go').textContent = 'Shuffling';
+    const name = $('#nm').value.trim(), id = +$('#dk').value; if (!name) { $('#nm').focus(); return toast('Type a name first'); } if (going) return; going = true; $('#sheet .go').textContent = code ? 'Joining' : 'Shuffling';
     store.set('names', [name, ...names.filter((n) => n !== name)].slice(0, 8)); store.set('deck', id); store.set('many', many);
-    try { await begin(name, id, many); } catch (e) { console.error(e); going = false; toast('That deck could not be loaded'); f.done = 0; paint(); }
+    if (code) return online(code); try { await begin(name, id, many); } catch (e) { console.error(e); going = false; toast('That deck could not be loaded'); f.done = 0; paint(); }
   };
   f.firm = f.hold = 1; f.after = (s) => { $('#nm', s).onkeydown = (e) => { if (e.key === 'Enter') go(); }; }; stack = []; open(f);
 }
@@ -494,10 +500,75 @@ async function begin(name, id, many) {
   for (let p = 0; p < many; p++) { go({ t: 'mull', p, n: 7, seed: s + p, first: 1, at: 0 }); if (p) go({ t: 'keep', p, at: 0 }); }
   for (let r = 0; r < 4; r++) for (let p = 1; p < many; p++) for (const a of botTurn(N, p, s + r * 9 + p)) if (a.t !== 'life') go(a);
   for (const P of N.P) P.st = { draw: 0, land: 0, spell: 0, mill: 0, lost: 0, dealt: 0 }; N.log = []; const setup = acts.length; go({ t: 'first', p: -1, who: Math.floor(Math.random() * many), at: Date.now() });
-  N.id = s; rec = { id: s, at: Date.now(), players: decks.map((d, i) => ({ name: N.P[i].name, deck: d.id, cmd: d.cmd, main: d.main })), setup, acts }; tool = ''; document.body.classList.remove('tool'); G = N; busy = false; sel.clear(); stack = []; paint(); frame(); buttons(); draw(); keep(); toast(G.log.at(-1).text); home();
+  ME = 0; N.id = s; rec = { id: s, at: Date.now(), players: decks.map((d, i) => ({ name: N.P[i].name, deck: d.id, cmd: d.cmd, main: d.main })), setup, acts }; tool = ''; document.body.classList.remove('tool'); G = N; busy = false; sel.clear(); stack = []; paint(); frame(); buttons(); draw(); keep(); toast(G.log.at(-1).text); home();
 }
-try { const s = /practice/.test(location.search) ? null : JSON.parse(sessionStorage.getItem('cc-table2')); if (s?.G) { Object.assign(D, s.D); G = s.G; mats = s.mats; rec = s.rec; frame(); buttons(); draw(); home(); if (mine().kept) others(); } } catch { G = null; }
-const q0 = new URLSearchParams(location.search), solo = q0.has('practice'); if (location.search) history.replaceState(null, '', location.pathname);
-if (solo && store.get('names')?.[0]) { G = null; begin(store.get('names')[0], store.get('deck') || RAW[0][0], store.get('many') || 4).catch(() => start()); }
-size(); timing(); if (!G && !solo) start();
-if (/^(localhost|127\.)/.test(location.hostname)) { window.TABLE = { get G() { return G; }, get rec() { return rec; }, act, D, newGame, apply, db }; }
+/* ---------- playing with others ----------
+   The relay puts every action in one order, and that order is the game. Your own actions show at once (ahead) and are kept in pend until the
+   relay sends them back. If someone else's came in between, the game goes back to the last settled point (base) and all of it is played again in order. */
+let pend = [], base = '', acked = [], sure = null, story = null; const safe = (g, a, light) => { try { apply(g, a, light); } catch (e) { console.warn('left out', a.t, e); } };
+function ahead(a) { if (!pend.length) { base = JSON.stringify(G); acked = []; } pend.push(a); safe(G, a); net.act(a); }
+const MATOK = /^(https?:\/\/[^\s"\\]+|data:image\/(jpeg|png|webp);base64,[\w+/=]+)$/, matIn = (p, u) => (u === 'none' ? '' : MATOK.test(u) ? u : `../../art/hd/${rec.players[p].deck}.jpg`);
+/* A photo is made small enough to send. */
+async function matOut(u) {
+  if (u === '') return 'none'; if (!u || !u.startsWith('data:') || u.length < 15e4) return u || '';
+  try { const b = await createImageBitmap(await (await fetch(u)).blob()); for (const [w, q] of [[900, 0.7], [640, 0.6], [420, 0.5]]) { const k = Math.min(1, w / b.width), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); const o = c.toDataURL('image/jpeg', q); if (o.length < 15e4) return o; } } catch { /* the deck's art is shown instead */ } return '';
+}
+function settle(a) {
+  if (a.t === 'mat') { mats[a.p] = matIn(a.p, a.url); return true; } rec.acts.push(a);
+  if (!sure && pend.length && pend[0].u === a.u && JSON.stringify(pend[0]) === JSON.stringify(a)) { pend.shift(); acked.push(a); if (!pend.length) { base = ''; acked = []; } return false; }
+  if (!pend.length) { safe(G, a); return true; }
+  if (!sure) { sure = JSON.parse(base); for (const x of acked) safe(sure, x); acked = []; } safe(sure, a); pend = pend.filter((x) => x.u !== a.u); return true;
+}
+function arrive(l) { const t = G.turn.p; let change = false; for (const a of l) change = settle(a) || change; if (sure) { G = sure; sure = null; base = pend.length ? JSON.stringify(G) : ''; for (const x of pend) safe(G, x); } if (!change) return; draw(); keep(); if (t !== ME && G.turn.p === ME) toast(`Your turn ${G.turn.n}`); }
+function deal(m) {
+  ME = m.you; pend = []; sure = null; base = ''; acked = []; lastKey = ''; for (const id in pinned) delete pinned[id];
+  for (const q of m.players) for (const [id, c] of Object.entries(q.core)) { D[id] = { ...D[id], uid: id, ...c }; pinned[id] = { type: c.type, text: c.text }; }
+  const N = newGame(m.players, m.seed), acts = [], go = (a) => { apply(N, a); acts.push(a); }; m.players.forEach((_, p) => go({ t: 'mull', p, n: 7, seed: m.seed + p, first: 1, at: 0 }));
+  for (const P of N.P) P.st = { draw: 0, land: 0, spell: 0, mill: 0, lost: 0, dealt: 0 }; N.log = []; const setup = acts.length; go({ t: 'first', p: -1, who: m.first, at: m.at }); N.id = m.id;
+  rec = { id: m.id, at: m.at, code: net.code, players: m.players.map(({ name, deck, cmd, main }) => ({ name, deck, cmd, main })), setup, acts }; mats = m.players.map((q, p) => matIn(p, q.mat));
+  G = N; playing = true; busy = false; tool = ''; document.body.classList.remove('tool'); sel.clear(); hot = hh = null; if (m.n) { story = []; return; } show(true);
+}
+function show(fresh) { stack = []; paint(); frame(); buttons(); draw(); keep(); home(); if (fresh) toast(G.log.at(-1).text); facts([...Object.keys(pinned)]).then(() => G && draw()); }
+/* Coming back to a game: everything so far is played again. Only steps that can still be undone need the slower way. */
+function replay() {
+  const l = story.filter((a) => a.t !== 'mat' || settle(a) === null), undone = new Set(l.filter((a) => a.t === 'undo').flatMap((a) => a.ns)), full = new Set(), n = {}, s0 = G.seq; story = null;
+  for (let i = l.length - 1; i >= 0; i--) if ((n[l[i].by] = (n[l[i].by] || 0) + 1) <= 120) full.add(i); l.forEach((a, i) => { rec.acts.push(a); safe(G, a, !full.has(i) && !undone.has(s0 + i + 1)); }); show();
+}
+const tokens4 = (code) => { try { return sessionStorage.getItem('cc-token-' + code); } catch { return null; } };
+async function online(code, how) {
+  net?.end(); net = null; playing = false; const name = store.get('names')?.[0], id = store.get('deck') || RAW[0][0]; if (!name) return start(code);
+  let d; try { d = await deckOut(id); } catch { return start(code, 'That deck could not be loaded. Try again.'); }
+  const all = store.get('tokens') || {}, own = how === 'new' ? null : tokens4(code), old = how === 'new' ? null : all[code], token = own || old || crypto.randomUUID(); delete all[code]; all[code] = token; store.set('tokens', Object.fromEntries(Object.entries(all).slice(-12))); try { sessionStorage.setItem('cc-token-' + code, token); sessionStorage.removeItem('cc-table2'); } catch { /* not kept after a refresh */ }
+  history.replaceState(null, '', '?room=' + code); store.set('room', { code, at: Date.now() });
+  net = connect(RELAY, code, { token, name, ...d, soft: !own && old && how !== 'here' ? 1 : 0 }, {
+    room(m) { seats = m.seats; ME = m.playing && G ? ME : m.you; if (m.playing) return G && !story && draw(); playing = false; lobby(); },
+    start: deal, acts(m) { if (!story) return arrive(m.l); story.push(...m.l); if (m.i >= m.n) replay(); }, act: (m) => (story ? story.push(m.a) : arrive([m.a])),
+    ray(m) { if (!G || !playing || m.q[0] >= G.P.length) return; const [b, x, y, press] = m.q, q = { p: m.p, b, x, y, t: performance.now(), press }; ray.push(q); if (press) rings.push(q); if (!rq) rq = requestAnimationFrame(glow); },
+    line(on, final) { $('#line').hidden = on || !!final; }, err: (why) => gone4(code, why),
+  });
+}
+async function deckOut(id) { const d = await deck(id), core = {}; for (const u of new Set([...d.cmd, ...d.main])) { const { name, type, tline, mv, text } = D[u]; core[u] = { name, type, tline, mv, text }; } return { deck: +id, cmd: d.cmd, main: d.main, core, mat: await matOut(store.get('mat')) }; }
+const WHY = { none: 'No game has that code. Check it and try again.', started: 'That game has already started.', full: 'That game already has four players.', name: 'Someone in that game already has this name. Choose another.', out: 'You were removed from that game.', bad: 'That game could not be joined. Try again.' };
+function gone4(code, why) {
+  net = null; playing = false; if (why === 'here' || why === 'moved') { const f = () => `<h2>Game ${code}</h2><p>${why === 'here' ? 'You are already in this game in another tab.' : 'This game is now open in another tab.'}</p><div class="bs">${B('Play here', () => { online(code, 'here'); }, 'go')}${why === 'here' ? B('Join as another player', () => { online(code, 'new'); }) : ''}<a class="b" href="../../#table">Main site</a></div>`; f.firm = 1; stack = []; return open(f); }
+  store.set('room', null); if (why === 'name') return start(code, WHY.name); G = null; history.replaceState(null, '', location.pathname); start(null, WHY[why] || WHY.bad); const s = $('#sheet p'); if (s) s.style.color = 'var(--gold)';
+}
+const leave = () => { net.send({ t: 'leave' }); store.set('room', null); setTimeout(() => { net?.end(); location.href = '../../#table'; }, 150); };
+const againMenu = () => open(() => `<h2>New game</h2><p>This ends the game for everyone and goes back to the lobby, where decks can be changed.</p><div class="bs">${B('End this game', () => { close(true); net.send({ t: 'again' }); }, 'go')}${B('Cancel', () => close())}</div>`);
+const lobbyF = () => {
+  const host = ME === 0 || !seats[0]?.on, name = (id) => RAW.find((r) => r[0] === id)?.[1] || 'Another deck', n = seats.length;
+  return `<h2>Game code</h2><div class="code"><b>${net.code}</b><button class="b" data-f="${fns.push(share) - 1}">${navigator.share && !W ? 'Send link' : 'Copy link'}</button></div>
+<ul class="seats">${seats.map((s, p) => `<li ${pc(p)}><span><b>${esc(s.name)}${p === ME ? ' (you)' : ''}</b><small>${esc(name(s.deck))}${s.on ? '' : ', away'}</small></span>${host && p !== ME ? `<button class="b" data-f="${fns.push(() => net.send({ t: 'kick', p })) - 1}">Remove</button>` : ''}</li>`).join('')}${n < 4 ? `<li class="none"><span>${n < 2 ? 'Waiting for someone to join' : 'Room for ' + (4 - n) + ' more'}</span></li>` : ''}</ul>
+<div class="fd"><label for="dk">Your deck</label><select id="dk">${RAW.map((r) => `<option value="${r[0]}"${r[0] === seats[ME]?.deck ? ' selected' : ''}>${esc(r[1])}</option>`).join('')}</select></div>
+<div class="bs">${host ? (n > 1 ? B('Start game', () => net.send({ t: 'start' }), 'go') : '') : `<p style="flex:1 1 100%">${esc(seats[0].name)} starts the game.</p>`}${B('Leave', leave)}</div>`;
+};
+lobbyF.firm = lobbyF.hold = 1; lobbyF.after = (s) => { $('#dk', s).onchange = async (e) => { const id = +e.target.value; store.set('deck', id); try { const d = await deckOut(id); Object.assign(net.me, d); net.send({ t: 'deck', ...d }); } catch { toast('That deck could not be loaded'); lobby(); } }; };
+function lobby() { lobbyF.done = 0; if (top() === lobbyF) paint(); else { stack = []; open(lobbyF); } }
+async function share() { const url = `${location.origin}${location.pathname}?room=${net.code}`; if (navigator.share && !W) return navigator.share({ url }).catch(() => {}); try { await navigator.clipboard.writeText(url); toast('Link copied'); } catch { toast(url); } }
+async function hostGame() { const f = () => '<h2>Commander table</h2><p>Opening a game</p>'; f.firm = 1; stack = []; open(f); try { const r = await fetch(RELAY + '/new', { method: 'POST' }); if (!r.ok) throw 0; await online((await r.json()).code); } catch { start(null, 'A game could not be opened. Check your connection and try again.'); } }
+
+/* ---------- opening the page: ?practice, ?host and ?room=CODE come from the Table section of the main page ---------- */
+const q0 = new URLSearchParams(location.search), room0 = RELAY && (q0.get('room') || '').toUpperCase(), solo = q0.has('practice') && store.get('names')?.[0], host0 = RELAY && q0.has('host') && store.get('names')?.[0]; if (location.search) history.replaceState(null, '', location.pathname);
+if (!room0 && !solo && !host0) try { const s = JSON.parse(sessionStorage.getItem('cc-table2')); if (s?.G) { Object.assign(D, s.D); G = s.G; mats = s.mats; rec = s.rec; frame(); buttons(); draw(); home(); if (mine().kept) others(); } } catch { G = null; }
+size(); timing(); if (/^[A-Z]{4}$/.test(room0)) online(room0); else if (host0) hostGame(); else if (solo) begin(solo, store.get('deck') || RAW[0][0], store.get('many') || 4).catch(() => start()); else if (!G) start();
+if (/^(localhost|127\.)/.test(location.hostname)) { window.TABLE = { get G() { return G; }, get rec() { return rec; }, act, D, newGame, apply, db, get net() { return net; }, get ME() { return ME; }, get pend() { return pend; } }; }

@@ -231,8 +231,9 @@ if('IntersectionObserver' in window){
  $('#tbl').addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
  $('#tbl').addEventListener('submit',e=>{e.preventDefault();if(document.activeElement===$('#tblCode'))go('join')});
  if(RELAY){$('#tblOnline').hidden=false;$('#tblSub').textContent='Play a game of Commander together, or against practice opponents.'}else document.querySelector('#tbl [data-go=practice]').classList.add('gold')
- try{$('#tblBack').hidden=!sessionStorage.getItem('cc-table2')}catch{}
- addEventListener('pageshow',e=>{if(e.persisted)try{$('#tblBack').hidden=!sessionStorage.getItem('cc-table2')}catch{}})}
+ /* A way back into a game that is still going: one with others from the last 12 hours, or this tab's practice game. */
+ const back=()=>{const b=$('#tblBack'),r=RELAY&&get('room');if(r&&Date.now()-r.at<432e5){b.hidden=false;b.href='lab/table/?room='+r.code;b.textContent='Back to game '+r.code;return}b.href='lab/table/';b.textContent='Back to your practice game';try{b.hidden=!sessionStorage.getItem('cc-table2')}catch{b.hidden=true}};
+ back();addEventListener('pageshow',e=>{if(e.persisted)back()})}
 $('#q').addEventListener('input',renderGrid);$('#sort').addEventListener('change',renderGrid);
 $('#colorChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;
   if(b.dataset.c){const c=b.dataset.c;colorSel.has(c)?colorSel.delete(c):colorSel.add(c);b.setAttribute('aria-pressed',colorSel.has(c))}

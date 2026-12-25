@@ -80,7 +80,7 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
   `lab/experiments/`; add it to `EXPS` in `lab/lab.js`. Try new ideas here before touching the site.
 - Editor graphs: each card type keeps one muted color everywhere (`KIND` in `editor/editor.js`). Chances are shown as plain percentages, never as
   games or little cards. Anything that moves when he changes a setting slides from its old place.
-- `lab/table/`: rough Commander table with practice opponents (no online play yet), live and linked as "Table" in the top bar. `game.js` holds the state and every action and has no screen code, so a
+- `lab/table/`: Commander table: games with others through the relay, or practice games against simple opponents. `game.js` holds the state and every action and has no screen code, so a
   relay can run it later; `table.js` draws it and handles mouse, touch and keys. Board positions are in quarters of a card.
   Every board keeps one shape (43 by 23.24) and holds more by making its cards smaller. Drawings are in thousandths of a board's width. Every game is
   saved on the device (IndexedDB `cc-table`) as its decks, seed and actions, and replays exactly, so any change to an action must keep old games working.
@@ -92,6 +92,12 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
   Prefer a symbol to a word: ours (`ICON`) or the mana font's (`ico`), with a tip on a computer and the word beside it on a phone. Life is a heart and commander
   damage a sword, both in the player's color. A log line stores its kind (`t`) and only the cards everyone can see (`c`); turn times are read from the log.
   A game has 2 to 4 players: count `G.P`, never assume four.
+  Playing with others is the online part near the end of `table.js`, with `net.js` as the line to the relay. Your own actions show at once and the relay's order
+  decides, so an action may only depend on the game and on what it carries (no clock, no random, no card facts that are not `pinned`), and must skip cards that are gone.
+  `ME` is your seat, which can be any number. Hidden cards are only hidden on screen: every device holds the whole game.
+- `relay/`: the relay, a Cloudflare Worker with one Durable Object per game code (free plan). It stores each game's actions for 7 days and knows nothing about
+  Magic. Its own `package.json`, so the site stays free of it. `cd relay && npm install && npm run dev` runs it on this computer; `js/relay.js` says how the lab
+  uses that, and holds the live address. A new kind of action must be added to `TYPES` in `worker.js` and deployed (`npm run deploy`) before the site uses it.
 - `editor/`: the deck editor (`index.html`, `editor.js`, `editor.css`, `data.js`, and `guide.js`, the pictures and steps behind the "i" button;
   keep it true when a feature changes), opened by "View and edit cards" in a deck's window at
   `editor/?deck={id}`. Leaving it goes back to that window (`cc-deck` in sessionStorage). It is static: no relay, no database.
