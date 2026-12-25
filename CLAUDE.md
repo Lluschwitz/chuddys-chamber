@@ -42,7 +42,7 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
 - A finish is shown by its place (1st, 2nd...), never with the words "Win" or "Loss". Draw a game with `UI.game(g)`: the timeline and the
   Game Logs share it. No running record beside a game.
 - Only show numbers he records or that are counted from them. No scores guessed from his comments (there was a "fun rating"; it is gone).
-- The links in the top bar match the section names: Decks, Game Logs, Deck Picker.
+- The links in the top bar match the section names: Decks, Game Logs, Deck Picker. The last one, Table, opens `lab/table/`.
 - The big title lights up letter by letter as the page opens. It never changes color on hover.
 - A deck's colors are the colors of all its commanders. When there are two, the deck's window shows both cards and both names.
 - Nothing stays focused after a click (`letGo` in `js/cards.js`): no gold frame, and Space or Enter must not press it again. Windows that
@@ -79,6 +79,18 @@ Live site: https://lluschwitz.github.io/chuddys-chamber/ (GitHub Pages, deploys 
   `lab/experiments/`; add it to `EXPS` in `lab/lab.js`. Try new ideas here before touching the site.
 - Editor graphs: each card type keeps one muted color everywhere (`KIND` in `editor/editor.js`). Chances are shown as plain percentages, never as
   games or little cards. Anything that moves when he changes a setting slides from its old place.
+- `lab/table/`: rough Commander table with practice opponents (no online play yet), live and linked as "Table" in the top bar. `game.js` holds the state and every action and has no screen code, so a
+  relay can run it later; `table.js` draws it and handles mouse, touch and keys. Board positions are in quarters of a card.
+  Every board keeps one shape (43 by 23.24) and holds more by making its cards smaller. Drawings are in thousandths of a board's width. Every game is
+  saved on the device (IndexedDB `cc-table`) as its decks, seed and actions, and replays exactly, so any change to an action must keep old games working.
+  Undo never rolls the game back: it is an action of its own that reverses only that player's step (undo part of `game.js`), and the log only grows.
+  Hidden cards show the official card back. A two-sided card shows both sides in the card view. Numbers on a card are upright and never overlap;
+  power and toughness stay bottom right. A button does something; settings are switches (`SW`), choices sit in a dark well (`SEG`) and tick boxes (`tick`) mark
+  what applies. None of them are gold. `tips.js` holds a very short tip for every button (by its label) and the hotkeys, which he can change. `guide.js` is the
+  "i" button; keep both true when a feature changes. A button in the top bar is not repeated in the menu, and library actions are only in the library's window.
+  Prefer a symbol to a word: ours (`ICON`) or the mana font's (`ico`), with a tip on a computer and the word beside it on a phone. Life is a heart and commander
+  damage a sword, both in the player's color. A log line stores its kind (`t`) and only the cards everyone can see (`c`); turn times are read from the log.
+  A game has 2 to 4 players: count `G.P`, never assume four.
 - `editor/`: the deck editor (`index.html`, `editor.js`, `editor.css`, `data.js`, and `guide.js`, the pictures and steps behind the "i" button;
   keep it true when a feature changes), opened by "View and edit cards" in a deck's window at
   `editor/?deck={id}`. Leaving it goes back to that window (`cc-deck` in sessionStorage). It is static: no relay, no database.
